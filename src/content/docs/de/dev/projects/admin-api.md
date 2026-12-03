@@ -80,7 +80,7 @@ oder
 - Support wird von der [grommunio GmbH](https://grommunio.com) und ihren Partnern angeboten.
 - Die grommunio Admin- und API-Community finden Sie hier: [grommunio Community](https://community.grommunio.com)
 
-Für den direkten Kontakt zu den Betreuern (beispielsweise um Informationen zu einer sicherheitsrelevanten verantwortungsvollen Offenlegung zu übermitteln) können Sie sich direkt an grommunio unter [dev@grommunio.com](mailto:dev@grommunio.com) wenden.
+Für den direkten Kontakt zu den Betreuern (beispielsweise um Informationen zu einer sicherheitsrelevanten verantwortungsvollen Offenlegung zu übermitteln) können Sie sich direkt an grommunio unter [security@grommunio.com](mailto:security@grommunio.com) wenden.
 
 ### Mitwirken
 
@@ -93,7 +93,7 @@ Bitte lies dir [unsere Richtlinien für Beiträge](doc/CONTRIBUTING.md) durch un
 grommunio Admin API befolgt bewährte Sicherheitspraktiken. grommunio überwacht kontinuierlich sicherheitsrelevante Probleme.
 grommunio Admin API wird „wie besehen“ ohne jegliche Gewährleistung bereitgestellt. Informationen zu professionellen Support-Optionen im Rahmen von Abonnements finden Sie unter [grommunio](https://grommunio.com).
 
-_Weitere Informationen sowie Hinweise zur Meldung von Sicherheitsproblemen finden Sie in unserer [Sicherheitsdokumentation](doc/SECURITY.md)._
+_Melden Sie Sicherheitsprobleme bitte vertraulich an [security@grommunio.com](mailto:security@grommunio.com). Weitere Informationen finden Sie auf der [grommunio-Sicherheitsseite](https://grommunio.com/de/security/) und in der [security.txt](https://grommunio.com/.well-known/security.txt)._
 
 ### Programmierstil
 

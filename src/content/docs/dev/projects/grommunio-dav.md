@@ -72,7 +72,7 @@ grommunio DAV uses [monolog](https://seldaek.github.io/monolog/) for logging. Ad
 
 Support is available through grommunio GmbH and its partners. See <https://grommunio.com/> for details. A community forum is at <https://community.grommunio.com/>.
 
-For direct contact and supplying information about a security-related responsible disclosure, contact [dev@grommunio.com](mailto:dev@grommunio.com).
+For direct contact and supplying information about a security-related responsible disclosure, contact [security@grommunio.com](mailto:security@grommunio.com).
 
 ## Contributing
 
