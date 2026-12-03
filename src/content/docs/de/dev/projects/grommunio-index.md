@@ -17,7 +17,7 @@ Ein C++17-Programm zur Erstellung von grommunio-web-Volltextsuchindizes.
 
 Support wird von der grommunio GmbH und ihren Partnern angeboten. Weitere Informationen finden Sie unter <https://grommunio.com/>. Ein Community-Forum finden Sie unter <https://community.grommunio.com/>.
 
-Für direkten Kontakt und die Übermittlung von Informationen zu einer sicherheitsrelevanten verantwortungsvollen Offenlegung wenden Sie sich bitte an [dev@grommunio.com](dev@grommunio.com).
+Für direkten Kontakt und die Übermittlung von Informationen zu einer sicherheitsrelevanten verantwortungsvollen Offenlegung wenden Sie sich bitte an [security@grommunio.com](mailto:security@grommunio.com).
 
 ## Mitwirken
 

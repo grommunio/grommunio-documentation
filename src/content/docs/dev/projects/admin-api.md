@@ -80,7 +80,7 @@ or
 - Support is available through [grommunio GmbH](https://grommunio.com) and its partners.
 - grommunio Admin API community is available here: [grommunio Community](https://community.grommunio.com)
 
-For direct contact to the maintainers (for example to supply information about a security-related responsible disclosure), you can contact grommunio directly at [dev@grommunio.com](mailto:dev@grommunio.com)
+For direct contact to the maintainers (for example to supply information about a security-related responsible disclosure), you can contact grommunio directly at [security@grommunio.com](mailto:security@grommunio.com)
 
 ### Contributing
 
@@ -93,7 +93,7 @@ Please read [our contribution guidelines](https://github.com/grommunio/admin-api
 grommunio Admin API follows good practices of security. grommunio constantly monitors security related issues.
 grommunio Admin API is provided "as is" without any warranty. For professional support options through subscriptions, head over to [grommunio](https://grommunio.com).
 
-_For more information and to report security issues, please refer to our [security documentation](https://github.com/grommunio/admin-api/blob/master/doc/SECURITY.md)._
+_Report security issues privately to [security@grommunio.com](mailto:security@grommunio.com). For more information, see the [grommunio security page](https://grommunio.com/security/) and [security.txt](https://grommunio.com/.well-known/security.txt)._
 
 ### Coding style
 

@@ -35,7 +35,7 @@ Support wird von der grommunio GmbH und ihren Partnern angeboten. Weitere Inform
 
 Das Quellcode-Repository und der technische Issue-Tracker sind unter <https://github.com/grommunio/gromox> zu finden.
 
-Für direkten Kontakt und die Übermittlung von Informationen zu einer sicherheitsrelevanten verantwortungsvollen Offenlegung wenden Sie sich bitte an [dev@grommunio.com](dev@grommunio.com).
+Für direkten Kontakt und die Übermittlung von Informationen zu einer sicherheitsrelevanten verantwortungsvollen Offenlegung wenden Sie sich bitte an [security@grommunio.com](mailto:security@grommunio.com).
 
 ## Standards und Protokolle
 

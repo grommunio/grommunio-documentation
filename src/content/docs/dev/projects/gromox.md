@@ -35,7 +35,7 @@ Support is available through grommunio GmbH and its partners. See <https://gromm
 
 The source code repository and technical issue tracker can be found at <https://github.com/grommunio/gromox>.
 
-For direct contact and supplying information about a security-related responsible disclosure, contact [dev@grommunio.com](mailto:dev@grommunio.com).
+For direct contact and supplying information about a security-related responsible disclosure, contact [security@grommunio.com](mailto:security@grommunio.com).
 
 ## Standards and protocols
 
