@@ -180,11 +180,10 @@ grommunio unterstützt Snapshot-basierte Sicherungen aller modernen Dateisysteme
 - Xen-basierte Snapshots
 - ZFS-basierte Snapshots
 
-Mithilfe des vom Speicheranbieter bereitgestellten Snapshot-Mechanismus lassen sich Snapshots problemlos nutzen, um gesamte Postfächer innerhalb von Sekunden zu sichern und wiederherzustellen. Für die Wiederherstellung von Postfächern unter der Identität eines anderen Postfachs wird empfohlen, sicherzustellen, dass das Postfach nicht aktiv genutzt wird (z. B. auf mobilen Geräten oder bei der Profilsynchronisierung). Nach Abschluss des Wiederherstellungsvorgangs wird empfohlen, die Dienste `gromox-http` und `gromox-midb` neu zu starten, um vorhandene Laufzeit-Caches zu löschen:
+Mithilfe des vom Speicheranbieter bereitgestellten Snapshot-Mechanismus lassen sich Snapshots problemlos nutzen, um gesamte Postfächer innerhalb von Sekunden zu sichern und wiederherzustellen. Für die Wiederherstellung von Postfächern unter der Identität eines anderen Postfachs wird empfohlen, sicherzustellen, dass das Postfach nicht aktiv genutzt wird (z. B. auf mobilen Geräten oder bei der Profilsynchronisierung). Nach Abschluss des Wiederherstellungsvorgangs wird empfohlen, die Dienste `gromox-istore`, `gromox-http`, `gromox-midb` und `gromox-zcore` neu zu starten, um vorhandene Laufzeit-Caches zu löschen:
 
 ``` bash
-# systemctl restart gromox-http
-# systemctl restart gromox-midb
+# systemctl restart gromox-istore gromox-http gromox-midb gromox-zcore
 ```
 
 In Container- und Kubernetes-Bereitstellungen liegen die unten aufgeführten Verzeichnisse auf Volumes, und die Datenbanken laufen in separaten MariaDB-Containern. Sichern Sie Datenbank-Dumps und die Volumes zusammen mit `var.local.env` (Docker Compose) bzw. Ihrer Values-Datei (Helm-Chart): Alles, was nicht auf einem Volume liegt, wird beim Start eines Containers aus diesen Einstellungen neu erzeugt. Der Verschlüsselungsschlüssel des Archivs muss Teil der Sicherung sein, unter Kubernetes außerdem die vom Chart erstellten Secrets. Siehe [Datensicherung](/admin/container_core/#backup) für Docker Compose und [Datensicherung](/admin/kubernetes/#backups) für das Helm-Chart.

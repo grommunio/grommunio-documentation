@@ -180,10 +180,10 @@ grommunio fully supports snapshot-based backups of all modern filesystems and/or
 - Xen-based snapshots
 - ZFS-based snapshots
 
-With the snapshot mechanism provided by the storage provider, snapshots can be easily used to backup and restore entire mailboxes in a matter of seconds. For restoring mailboxes to another mailbox's identity, it is recommended to ensure the mailbox is not in active use (such as mobile devices, profile synchronization). After the restore operation has completed, it is advised to restart the services `gromox-http`, `gromox-midb` and `gromox-zcore` to invalidate any existing runtime caches:
+With the snapshot mechanism provided by the storage provider, snapshots can be easily used to backup and restore entire mailboxes in a matter of seconds. For restoring mailboxes to another mailbox's identity, it is recommended to ensure the mailbox is not in active use (such as mobile devices, profile synchronization). After the restore operation has completed, it is advised to restart the services `gromox-istore`, `gromox-http`, `gromox-midb` and `gromox-zcore` to invalidate any existing runtime caches:
 
 ``` bash
-# systemctl restart gromox-http gromox-midb gromox-zcore
+# systemctl restart gromox-istore gromox-http gromox-midb gromox-zcore
 ```
 
 In container and Kubernetes deployments, the directories listed below are stored on volumes and the databases run in separate MariaDB containers. Back up database dumps and the volumes, together with `var.local.env` (Docker Compose) or your values file (Helm chart): everything that is not on a volume is regenerated from these settings when a container starts. The archive encryption key must be part of the backup, and on Kubernetes also the Secrets created by the chart. See [Backup](/admin/container_core/#backup) for Docker Compose and [Backups](/admin/kubernetes/#backups) for the Helm chart.

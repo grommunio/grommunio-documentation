@@ -199,7 +199,7 @@ Stop everything that reads the database or the mailbox stores, consumers
 first, then MariaDB:
 
 ```bash
-systemctl stop postfix gromox-delivery gromox-delivery-queue gromox-http gromox-zcore gromox-midb gromox-imap gromox-pop3 gromox-event gromox-timer grommunio-admin-api php-fpm nginx
+systemctl stop postfix gromox-delivery gromox-delivery-queue gromox-http gromox-zcore gromox-midb gromox-imap gromox-pop3 gromox-istore gromox-event grommunio-admin-api php-fpm nginx
 systemctl stop mariadb
 ```
 
@@ -284,7 +284,7 @@ and web server, the Gromox core daemons, the protocol front ends, and finally
 delivery and the MTA:
 
 ```bash
-systemctl start redis@grommunio php-fpm nginx grommunio-admin-api gromox-event gromox-timer gromox-midb gromox-zcore gromox-http gromox-imap gromox-pop3 gromox-delivery-queue gromox-delivery postfix
+systemctl start redis@grommunio php-fpm nginx grommunio-admin-api gromox-event gromox-istore gromox-midb gromox-zcore gromox-http gromox-imap gromox-pop3 gromox-delivery-queue gromox-delivery postfix
 systemctl --failed
 ```
 
@@ -340,12 +340,13 @@ ownership, then:
 
 ```bash
 gromox-mbop -u alice@example.com thaw
-systemctl restart gromox-http gromox-midb
+systemctl restart gromox-istore gromox-http gromox-midb
 ```
 
 `freeze` halts new operations on the mailbox, `unload` closes its SQLite
 files, and `thaw` lifts the freeze ([gromox-mbop(8)](/man/gromox-mbop-8/)).
-The restart of `gromox-http` and `gromox-midb` invalidates runtime caches, as
+The restart of `gromox-istore`, `gromox-http` and `gromox-midb` invalidates
+runtime caches, as
 the operations manual advises after a snapshot restore. `unload` fails while a
 client still holds a notification channel on the mailbox; make sure the user
 is signed out of Outlook, grommunio Web and mobile devices before you start.
@@ -378,14 +379,15 @@ input and needs only the target mailbox:
 
 ```bash
 gromox-mt2exm -u restore-alice@example.com < alice-full-splice.mt
-systemctl restart gromox-http gromox-midb gromox-zcore
+systemctl restart gromox-istore gromox-http gromox-midb gromox-zcore
 ```
 
 Add `-t` to print each folder and message as it is processed, and `-c` to
 continue after an error on a single message instead of aborting; both are
 documented in [gromox-import(8)](/man/gromox-import-8/).
 
-Restart `gromox-http`, `gromox-midb` and `gromox-zcore` after the import: the
+Restart `gromox-istore`, `gromox-http`, `gromox-midb` and `gromox-zcore` after
+the import: the
 import tools write to the store through the information store engine, but the
 IMAP index (`midb`) and the grommunio Web/PHP-MAPI layer (`zcore`) keep their
 own runtime state that must be refreshed before the imported items appear
@@ -461,7 +463,7 @@ message that still exists. To avoid that, empty the mailbox first with
 gromox-mbop -u alice@example.com emptyfld -R -a IPM_SUBTREE
 gromox-mbop -u alice@example.com purge-datafiles
 gromox-mt2exm -u alice@example.com < alice-full-splice.mt
-systemctl restart gromox-http gromox-midb gromox-zcore
+systemctl restart gromox-istore gromox-http gromox-midb gromox-zcore
 ```
 
 `emptyfld -R` hard-deletes the messages of `IPM_SUBTREE` and, recursively,
@@ -514,7 +516,7 @@ devices use `grommunio-admin user devices alice@example.com resync`.
 | Admin UI shows no domains after DR | Dump restored before the appliance's own empty database was dropped, or the wrong dump file used | Re-run `mysql < grommunio-mysql-all.sql` (the dump carries `--add-drop-database`), check `SELECT COUNT(*) FROM domains;` |
 | Mailbox cannot be opened; "permission denied" in the `gromox-http` log | UID/GID mismatch after the tar restore | Compare `getent passwd gromox` on source and target, fix owners with `chown -R` per step 2.3 |
 | `gromox-mbop ... unload` fails | A client still holds a notification channel on the mailbox | Sign the user out of all clients (or stop `gromox-http`), retry |
-| IMAP clients or grommunio Web do not show imported items | `midb`/`zcore` still hold pre-import state | `systemctl restart gromox-http gromox-midb gromox-zcore` |
+| IMAP clients or grommunio Web do not show imported items | `midb`/`zcore` still hold pre-import state | `systemctl restart gromox-istore gromox-http gromox-midb gromox-zcore` |
 | `mysqldump` fails with access denied | Run from an account without MariaDB root access | Run as `root` on the appliance, or pass `--user`/`--password` of a MariaDB account with full read access |
 | Restored mailbox reports inconsistencies | Store files copied while the source was writing | Run `gromox-mbck` on the store ([gromox-mbck(8)](/man/gromox-mbck-8/)); take future file backups from a snapshot |
 

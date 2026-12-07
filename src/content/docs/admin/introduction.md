@@ -35,7 +35,8 @@ grommunio's software component stack is modular and consists of the following ma
 |----|----|----|
 | **gromox-delivery**, **gromox-delivery-queue** | Local delivery agent that places messages received from Postfix into mail stores | grommunio Groupware |
 | **gromox-event** | Software bus inter-process communication (IPC) mechanism that allows communication between multiple processes running concurrently on multiple machines. | grommunio Groupware |
-| **gromox-http** | HTTP/RPCH protocol handler (RPC-over-HTTP, MAPI-over-HTTP, EWS, optional FastCGI passthrough); also hosts the Information Store / mailbox engine (exmdb_provider) | grommunio Groupware |
+| **gromox-http** | HTTP/RPCH protocol handler (RPC-over-HTTP, MAPI-over-HTTP, EWS, optional FastCGI passthrough) | grommunio Groupware |
+| **gromox-istore** | Information Store / mailbox engine (exmdb_provider), run as a process of its own; with `istore_standalone=0` it is hosted inside gromox-http instead | grommunio Groupware |
 | **gromox-imap** | IMAP interface providing industry-leading performance to IMAP clients | grommunio Groupware |
 | **gromox-pop3** | POP3 interface | grommunio Groupware |
 | **gromox-zcore** | Bridge process between PHP-MAPI and exmdb | grommunio Groupware |
