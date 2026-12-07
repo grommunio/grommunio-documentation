@@ -262,7 +262,7 @@ services.
 
 ```bash
 systemctl stop nginx grommunio-admin-api grommunio-antispam php-fpm redis@grommunio mariadb
-systemctl stop gromox-http gromox-midb gromox-zcore gromox-event gromox-timer gromox-imap gromox-pop3 gromox-delivery-queue gromox-delivery
+systemctl stop gromox-istore gromox-http gromox-midb gromox-zcore gromox-event gromox-imap gromox-pop3 gromox-delivery-queue gromox-delivery
 systemctl stop postfix
 
 mkdir -p /grodata/mysql /grodata/redis /grodata/gromox /grodata/grommunio-web /grodata/grommunio-antispam /grodata/grommunio-dav /grodata/grommunio-admin-api
@@ -338,11 +338,11 @@ dependencies come up first:
 | 1 | `mariadb` | `systemd:mariadb` |
 | 2 | `redis-grommunio` | `systemd:redis@grommunio.service` |
 | 3 | `php-fpm` | `systemd:php-fpm` |
-| 4 | `gromox-http` | `systemd:gromox-http` |
-| 5 | `gromox-midb` | `systemd:gromox-midb` |
-| 6 | `gromox-zcore` | `systemd:gromox-zcore` |
-| 7 | `gromox-event` | `systemd:gromox-event` |
-| 8 | `gromox-timer` | `systemd:gromox-timer` |
+| 4 | `gromox-istore` | `systemd:gromox-istore` |
+| 5 | `gromox-http` | `systemd:gromox-http` |
+| 6 | `gromox-midb` | `systemd:gromox-midb` |
+| 7 | `gromox-zcore` | `systemd:gromox-zcore` |
+| 8 | `gromox-event` | `systemd:gromox-event` |
 | 9 | `gromox-imap` | `systemd:gromox-imap` |
 | 10 | `gromox-pop3` | `systemd:gromox-pop3` |
 | 11 | `gromox-delivery-queue` | `systemd:gromox-delivery-queue` |
@@ -350,6 +350,15 @@ dependencies come up first:
 | 13 | `grommunio-antispam` | `systemd:grommunio-antispam` |
 | 14 | `grommunio-admin-api` | `systemd:grommunio-admin-api` |
 | 15 | `nginx` | `systemd:nginx` |
+
+`gromox-istore` runs the Information Store (exmdb_provider) in its own process,
+which is the Gromox default (`istore_standalone=3` in `gromox.cfg`, see
+[istore(8gx)](/man/istore-8gx/)). It starts before `gromox-http`, `gromox-midb`
+and `gromox-zcore`, which all reach the mailboxes through it. If an
+installation explicitly sets `istore_standalone=0`, the Information Store runs
+inside `gromox-http` instead and `/usr/libexec/gromox/istore` exits right
+after start: leave `gromox-istore` out of the group in that case, or Pacemaker
+treats the exit as a failed resource.
 
 ### Ordering and colocation
 
@@ -387,13 +396,16 @@ decide which stores it serves, and the value also appears in the HTTP `Server`
 header, in SMTP `HELO`/`EHLO` lines, in IMAP/POP3 greetings and in DSN texts.
 Set it to the logical name, with the same value on both nodes:
 
-```ini title="/etc/gromox/http.cfg"
+```ini title="/etc/gromox/gromox.cfg"
 host_id=grommunio.example.com
 ```
 
-`host_id` is a per-daemon directive, not a cluster-wide key in `gromox.cfg`.
-The value in `http.cfg` is the one exmdb_provider evaluates, because it runs
-inside `gromox-http`. The same directive also exists in `delivery.cfg`,
+`host_id` is a per-daemon directive. exmdb_provider evaluates the value of the
+process it is loaded into: with the default `istore_standalone=3` that is
+`gromox-istore`, which reads `host_id` from `gromox.cfg` (see
+[istore(8gx)](/man/istore-8gx/)). On installations that set
+`istore_standalone=0`, exmdb_provider runs inside `gromox-http` and the value
+in `http.cfg` applies instead. The same directive also exists in `delivery.cfg`,
 `smtp.cfg` (read by `gromox-delivery-queue`), `imap.cfg`, `pop3.cfg` and
 `zcore.cfg` (see [http(8gx)](/man/http-8gx/), [delivery(8gx)](/man/delivery-8gx/),
 [delivery-queue(8gx)](/man/delivery-queue-8gx/), [imap(8gx)](/man/imap-8gx/),
@@ -406,22 +418,28 @@ failover.
 
 ### exmdb reachable under the logical address
 
-By default exmdb_provider listens on `::1` only. With a logical hostname that
+By default exmdb_provider listens on `[::1]:5000` only. With a logical hostname that
 resolves to the VIP, the exmdb clients (zcore, imap and the command-line
 utilities) connect to the VIP address, so the service must listen on all
 addresses and accept connections from the VIP and from both node addresses.
 Gromox uses IPv6 sockets exclusively; write IPv4 addresses in the RFC 4291
 mapped form, as required by [gromox(7)](/man/gromox-7/) "Host addresses":
 
+```ini title="/etc/gromox/gromox.cfg"
+exmdb_listen=[::]:5000
+```
+
 ```ini title="/etc/gromox/exmdb_provider.cfg"
-listen_ip=::
 exmdb_hosts_allow=::1 ::ffff:10.0.0.10 ::ffff:10.0.0.11 ::ffff:10.0.0.12
 ```
 
-`exmdb_hosts_allow` takes individual addresses only, no networks and no CIDR
-notation. Because `listen_ip=::` exposes the exmdb port (`exmdb_listen_port`,
-default 5000) beyond loopback, restrict that port to the cluster network in
-the host firewall.
+`exmdb_listen` replaces the deprecated `listen_ip` and `exmdb_listen_port`
+directives of `exmdb_provider.cfg` (see
+[exmdb_provider(4gx)](/man/exmdb_provider-4gx/)); the old ones still work but
+log a deprecation notice, and `exmdb_listen` takes precedence when both are
+set. `exmdb_hosts_allow` takes individual addresses only, no networks and no
+CIDR notation. Because `exmdb_listen=[::]:5000` exposes the exmdb port beyond
+loopback, restrict that port to the cluster network in the host firewall.
 
 ### One server entry, one name
 
@@ -689,7 +707,7 @@ later placement decision.
 | Symptom | Likely cause | What to check / fix |
 | --- | --- | --- |
 | DRBD resource fails to start; `modprobe drbd` fails | DRBD kernel module not installed for the running kernel | Install the module package for your kernel (on the appliance `drbd-kmp-default` and `kernel-default-extra`), then `crm resource cleanup`. |
-| EXMDB connection or access errors after a failover; mailboxes "not found" | `host_id` differs from `servers.hostname`, or exmdb listens on `::1` only, or a node address is missing from `exmdb_hosts_allow` | Align `host_id`, `listen_ip` and `exmdb_hosts_allow` on both nodes as described under [Logical homeserver identity](#logical-homeserver-identity); restart `gromox-http` through `crm resource restart`. |
+| EXMDB connection or access errors after a failover; mailboxes "not found" | `host_id` differs from `servers.hostname`, or exmdb listens on `[::1]:5000` only, or a node address is missing from `exmdb_hosts_allow` | Align `host_id`, `exmdb_listen` and `exmdb_hosts_allow` on both nodes as described under [Logical homeserver identity](#logical-homeserver-identity); restart `gromox-istore` through `crm resource restart`. |
 | After a node crash nothing fails over; the node shows `UNCLEAN` | Fencing unavailable or misconfigured | Check the fence device and its credentials; verify out-of-band that the node is off; restore fencing; then `crm resource cleanup`. |
 | Postfix accepts mail but nothing arrives; `mailq` shows deferrals to `[::1]:24` | `gromox-delivery-queue` not (yet) running on this node | Check `crm status`; the queue drains on retry once port 24 is up, or run `postqueue -f`. If Postfix on a standby node holds mail, the stack is not running there. |
 | Resources will not leave a node, or return unexpectedly after a move | Leftover constraint from `crm resource move` | `crm resource clear` on the moved resource; inspect `crm configure show` for `cli-` constraints. |
@@ -760,8 +778,8 @@ tests.
 - Hold **secrets** (database credentials, etc.) in a secret manager — never in
   the documentation or a repository.
 - Harden SSH and restrict cluster/replication traffic to a trusted network.
-- Restrict the exmdb port (`exmdb_listen_port`, default 5000) and the DRBD
-  replication port to the cluster network. With `listen_ip=::` (see
+- Restrict the exmdb port (5000, set by `exmdb_listen`) and the DRBD
+  replication port to the cluster network. With `exmdb_listen=[::]:5000` (see
   [Logical homeserver identity](#logical-homeserver-identity)) exmdb is no
   longer loopback-only.
 
@@ -817,8 +835,8 @@ primitive mariadb systemd:mariadb \
     op monitor interval=30s timeout=30s \
     op start interval=0s timeout=60s \
     op stop interval=0s timeout=60s
-# … redis-grommunio, php-fpm, gromox-http, gromox-midb, gromox-zcore, gromox-event,
-#    gromox-timer, gromox-imap, gromox-pop3, gromox-delivery-queue, gromox-delivery,
+# … redis-grommunio, php-fpm, gromox-istore, gromox-http, gromox-midb, gromox-zcore,
+#    gromox-event, gromox-imap, gromox-pop3, gromox-delivery-queue, gromox-delivery,
 #    grommunio-antispam, grommunio-admin-api, nginx (identical pattern)
 
 group grodata_binds \
@@ -827,8 +845,8 @@ group grodata_binds \
     grodata_mount_bind_grommunio_dav grodata_mount_bind_grommunio_admin_api
 
 group grommunio_svc \
-    mariadb redis-grommunio php-fpm gromox-http gromox-midb gromox-zcore \
-    gromox-event gromox-timer gromox-imap gromox-pop3 gromox-delivery-queue \
+    mariadb redis-grommunio php-fpm gromox-istore gromox-http gromox-midb \
+    gromox-zcore gromox-event gromox-imap gromox-pop3 gromox-delivery-queue \
     gromox-delivery grommunio-antispam grommunio-admin-api nginx
 
 clone ms_grodata grodata \
