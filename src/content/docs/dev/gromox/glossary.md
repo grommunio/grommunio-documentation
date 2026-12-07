@@ -106,8 +106,14 @@ Typical form: `/o=myexch/ou=EAG/cn=Configuration/cn=Servers/cn=<mailboxid>@<emai
 ESSDN.MdbDN  
 Typical form: `/o=myexch/ou=EAG/cn=Configuration/cn=Servers/cn=<mailboxid>@<emaildomain>/cn=Microsoft Private MDB`. Exchange and Gromox can generate this ESSDN kind for the `<MdbDN>` element, but no practical use has been seen.
 
+Replica  
+Every store can have many replicas. An analogue in the source code development world is: a clone (of e.g. a Git repository). Every OST file constitutes a replica. Replicas are identified by GUIDs. replguids are used e.g. for constructing PR_SOURCE_KEY and PR_CHANGE_KEY.
+
+Replica ID  
+The server tracks replguids it has been and assigns a 16-bit integer (unclear if signed or unsigned), ("replid" in source code). This is stored as replguidmap. Replica ID 1 typically refers to the server replica (especially in documentation and commentary).
+
 Database GUID  
-Randomly-generated value on mailbox creation. A value which is found in `mdb01.edb` in table `MailboxIdentity`, column `LocalIdGuid` in flatlsb32 representation. In Exchange, dbguid is distinct from Store GUID. In Gromox, dbguid is the same value as GABUID. In Outlook Cached Mode, every OST file has its own dbguid. (Deleting the OST file leads a new dbguid being generated.) It MFCMAPI/OLSpy, the value shows up as part of Change Keys, PCLs, entryids, etc.
+A different name for replica GUID (replguid) used in MS specifications and e.g. MFCMAPI. The value is randomly generated on replica initialization. The value is found in `mdb01.edb` in table `MailboxIdentity`, column `LocalIdGuid` in flatlsb32 representation. In Exchange, replica 1's dbguid is distinct from Store GUID. In Gromox, replica 1's dbguid is the same value as GABUID.
 
 Folder Database GUID  
 Visible in EX entryids (with conditions) at bytes 22-38. In Exchange, fdguid generally has the same value as dbguid. In Gromox, fdguid always has the same value as dbguid.
@@ -145,7 +151,7 @@ In Gromox (2.27), the SQLite field `change_number` contains this 48-bit CN for t
 Like GCVs, CNs may occur in MSB/GLOBCNT form, or be part of a 64-bit aggregated integer (like <em>Internal Identifier</em>, see below), or be host-endian stand-alone.
 
 Internal Identifier  
-The aggregation of the 16-bit <em>replid</em> of the creator plus the 48-bit <em>GLOBCNT</em> (of a GCV or CN). Scope: all replicas of a mailbox. Limit: not defined because aggregate. Total size: 8 octets. IIDs have no particular order. On the wire, replid is LSB-first, but GLOBCNT is MSB-first. MS-OXCDATA specifies IIDs as an aggregate, while MS-OXCROPS specifies them as 64-bit integers. Gromox, MAPI Inspector For Fiddler, but also Exchange Server indeed read/write IIDs from/to network as one leuint64 rather than as one leuint16 and a beuint48 (this artifact is visible in the PidTagCn value of an object). This causes the logical value to have odd bit order too, e.g. the byte sequence `01 00 00 00 00 00 00 0d` (replid 1, folder 0xd) is 0xd00000000000001 when printed in MFCMAPI. Functions like `rop_util_get_gc_value` are needed to make sense of it. The type `eid_t` is being introduced in source code to markup the places where this weird uint64 is in use.
+The aggregation of the 16-bit <em>replid</em> of the creator plus the 48-bit <em>GLOBCNT</em> (of a GCV or CN). Scope: all replicas of a mailbox. Limit: not defined because aggregate. Total size: 8 octets. IIDs have no particular order. On the wire, replid is LSB-first, but GLOBCNT is MSB-first. MS-OXCDATA specifies IIDs as an aggregate, while MS-OXCROPS specifies them as 64-bit integers. Gromox, MFCMAPI and MAPI Inspector For Fiddler often treat it the OXCROPS way rather than OXCDATA. When printed as a leuint64, the reported value has odd bit order, e.g. the byte sequence `01 00 00 00 00 00 00 0d` (replid 1, folder 0xd) is 0xd00000000000001 when printed in MFCMAPI.
 
 Folder Identifier, FID  
 Name for <em>internal identifier</em> when talking about a folder object. The FID's GCV can be observed in <em>EX entryids</em> (with conditions) at bytes 38–46. In Gromox source code (as of 2.17), `fid` as a variable name sometimes refers to either to the mixed-byteorder <em>Internal Identifier</em> (see above) or the (host-endian) GCV. `fid_val` is almost exclusively the host-endian GCV form.
@@ -160,12 +166,17 @@ Instance key
 Property 0x0ff60102 on table entries (computed, client-side-only property). \* MSEMS provider message store hierarchy table row instance keys are 20 bytes long: 8-byte FID/objid (replid included) + 8 zero bytes + 4 bytes instance number. \* MSEMS provider message store content table row instance keys are 20 bytes long: 8-byte FID/objid (replid included) + 8-byte MID/objid (replid included) + 4-byte instance number. \* MSEMS provider message store attachment table row instance keys are 8 bytes long: 8-byte AID/objid (replid included). \* MSEMS provider message store recipient table row instance keys are 4 bytes long: 4-byte recipient index. \* MSEMS provider address book table row instance keys can be 8 bytes long: 4-byte AB provider counter + 4-byte MINID. \* CONTAB provider address book table row instance keys can vary; either they are 8 bytes or 4 + muidContabDLL entryid. \* MSPST provider message store table instance keys are 4 bytes long: NID/objid
 
 External Identifier, XID  
-The aggregation of a 128-bit "namespace GUID" plus a storage-specific <em>GLOBCNT</em>/\*CN\*. Scope: all replicas of a mailbox. Limit: not defined because aggregate. Total size: minimum 17 bytes, maximum 24 bytes. \[MS-OXCFXICS v25 §2.2.2.2\] XIDs make an apperance in PR_CHANGE_KEY and PR_PREDECESSOR_CHANGE_LIST (PCL). A XID without a GLOBCNT portion is invalid.
-
-EX: <em>Database GUID</em> + GCV/CN (6 bytes, MSB) = 22 bytes OST: <em>Database GUID</em> + GCV/CN (4 bytes, MSB) = 20 bytes
+The aggregation of a 128-bit "namespace GUID" plus a storage-specific <em>GLOBCNT</em>/<em>CN</em>. A XID is either a Global Identifier or a Foreign Identifier. Scope: Likely global. Limit: not defined because aggregate. Total size: minimum 17 bytes, maximum 24 bytes. \[MS-OXCFXICS v25 §2.2.2.2\] XIDs make an apperance in PR_CHANGE_KEY and PR_PREDECESSOR_CHANGE_LIST (PCL). A XID without a GLOBCNT portion (i.e. just 16 bytes) is invalid.
 
 Global Identifier, GID  
-The aggregation of the 128-bit <em>Database GUID</em> plus the 48-bit <em>GLOBCNT</em>/\*CN\*. Scope: all replicas of a mailbox. Limit: not defined because aggregate. Total size: 22 octets. \[MS-OXCDATA v19 §2.2.1.3\] Only XIDs with size 22 are GIDs. \[MS-OXCFXICS v25 p.13\] In other words, XIDs in .pst files cannot be considered GIDs.
+The aggregation of the 128-bit <em>Database GUID</em> plus the 48-bit <em>GLOBCNT</em>/<em>CN</em>. Scope: Likely global. Limit: not defined because aggregate. Total size: 22 octets. \[MS-OXCDATA v19 §2.2.1.3\] Only XIDs with size 22 are GIDs. \[MS-OXCFXICS v25 p.13\] In other words, XIDs in .pst files cannot be considered GIDs.
+
+EX: <em>Database GUID</em> + GCV/CN (6 bytes, MSB) = 22 bytes
+
+Foreign Idenifier  
+The aggregation of the 128-bit database GUID plus a storage-specific GCV/CN that is encoded different from a GID. Size: minimum 17 bytes, maximum 24 bytes, but never 22 bytes. \[MS-OXFXICS v25 §3.3.5.2.3\]
+
+OST: <em>Database GUID</em> + GCV/CN (4 bytes, MSB) = 20 bytes
 
 LongTermID  
 The aggregation of a <em>GID</em> (22 bytes) plus 2 NUL pad bytes. Total size: 24 octets. \[MS-OXCDATA v19 §2.2.1.3.1\] The pad bytes do not indicate a replid 0, because the replica is already identified by the 16-byte GUID that is part of the GID.
@@ -190,10 +201,10 @@ GABUID
 16-byte GUID value composed of 4 bytes Gromox domain ID plus 12 fixed bytes {XXXXXXXX-0afb-7df6-9192-49886aa738ce}.
 
 PR_CHANGE_KEY  
-Identifier for the most recent change.
+Identifier for the most recent change. 16-byte dbguid + 6-byte CN.
 
 PR_SOURCE_KEY  
-Internal/global identifier (GID) for the object (folder/message). 16-byte dbguid + 6-byte GCV. When Outlook creates new objects in a mailbox, it allocates a GCV number from the <em>primary mailbox of the profile</em> rather than the mailbox where the object is created. As a result, the dbguid of PR_SOURCE_KEY need not match the dbguid of the mailbox where the object is created.
+Internal/global identifier (GID) for the object (folder/message). 16-byte dbguid + 6-byte GCV. When cached-mode Outlook creates new objects in a mailbox, it allocates a GCV number from the <em>primary mailbox of the profile</em> rather than the mailbox where the object is created. \[Our best guess: Shared mailboxes may be opened by many users (replicas). If every replica were to obtain a block of GCVs (cf. rop_getlocalreplicaids), the shared mailbox could run out of GCVs sooner rather than later. So instead, GCVs from \$primary are used.\]
 
 PR_RECORD_KEY  
 In Exchange, similar to EX entryid. 4-byte flags, 16-byte PR_STORE_RECORD_KEY, 2-byte type, 16-byte dbguid, 6-byte GCV, 2-byte pad. For attachments, Gromox emits a 0xA2 byte followed by the 8-byte big-endian position of the attachment within its message.
@@ -204,24 +215,18 @@ When emsmdb32.dll is the provider, the 16-byte value is 549a34683d32384a9aa9e00a
 MAPI Provider UID  
 Bytes 4-20 in every entryid. Can be a fixed value like muidOOP, muidContabDLL, muidEMSAB, etc. If not, it is often MailboxInstanceGuid/PR_STORE_RECORD_KEY.
 
-Replicas  
-A set of Database GUIDs of actors that have modified objects in a mailbox. For example, if user15 modifies a message in user21's mailbox, then user15's primary mailbox's dbguid is added to the user21's replguidmap. This is because Outlook, when creating new objects in user21's mailbox, use user15's GIDs for PR_SOURCE_KEY.
-
-Replica ID  
-16-bit shorthand value for a particular Replica GUID. Likely purpose was reduction of network traffic in transferring ICS data.
-
 ReplidGuidMap, replguidmap  
 A per-mailbox table with a bijective mapping between 16-bit replids and 16-byte replguids.
 
 It is found in `mdb01.edb` as table `ReplidGuidMap`, containing:
 
-- replid 1 generally contains the Database GUID (mandated by OXCFXICS etc.)
-- replid 2 is the same across different mailboxes and deployments: {ed33cbe5-94e2-48b6-8bea-bba984896933}
-- replid 3 same: {68349a54-323d-4a38-9aa9-e00a683131ba}
-- replid 4 same: {bb0754de-7f26-4d08-932f-fe7a9d22f8bd}
-- replid 5 generally contains the Mapping Signature GUID
+- replid 1 generally refers to the server replica (mandated by OXCFXICS etc.)
+- replid 2 in Exchange mailboxes has been observed to contain a fixed GUID that occurs in every mailbox in every deployment (and is otherwise unclear why it even exists): {ed33cbe5-94e2-48b6-8bea-bba984896933}
+- replid 3 in Exchange: {68349a54-323d-4a38-9aa9-e00a683131ba}
+- replid 4 in Exchange: {bb0754de-7f26-4d08-932f-fe7a9d22f8bd}
+- replid 5 in Exchange contains the Mapping Signature GUID
 
-Subsequent replids are freely assigned on a first-come-first-serve basis.
+It is unclear why Exchange has these GUIDs in the replguidmap. Anyhow, we have reserved the entries in Gromox for the time being.
 
 The ExtensionBlob column of the ReplidGuidMap table has a property that can hint at the trigger of the map entry creation, e.g. `Admin`, `Task`, `IdFromLongTermId`, `ExecuteSearch`.
 

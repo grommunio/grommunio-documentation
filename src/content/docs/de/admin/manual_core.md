@@ -473,14 +473,22 @@ Wenn automatische Schema-Upgrades deaktiviert sind, können manuelle Aktualisier
 gromox-dbop -U
 ```
 
-## gromox-Ereignis/Timer
+## gromox-event
 
 gromox-event ist ein Benachrichtigungs-Daemon für einen Interprozess-Kanal zwischen gromox-imap und gromox-midb. Es ist keine Konfiguration erforderlich.
 
-gromox-timer ist ein at(1)/atd(8)-ähnlicher Daemon für die verzögerte Zustellung. Es ist keine Konfiguration erforderlich.
+``` sh
+systemctl enable --now gromox-event
+```
+
+Für die verzögerte Zustellung (zeitversetztes Senden) ist kein eigener Daemon nötig: Der Information Store plant und übermittelt zurückgestellte Nachrichten selbst. Frühere Versionen enthielten dafür den Daemon gromox-timer; er wurde entfernt.
+
+## gromox-istore
+
+gromox-istore betreibt den Information Store (exmdb_provider), der jeden Postfachzugriff abwickelt, in einem eigenen Prozess. Das ist die Voreinstellung, festgelegt durch `istore_standalone=3` in `/etc/gromox/gromox.cfg`; mit `istore_standalone=0` läuft der Information Store stattdessen in gromox-http, und gromox-istore beendet sich direkt nach dem Start. Einzelheiten stehen in `man 8gx istore`. Weitere Konfiguration ist nicht erforderlich.
 
 ``` sh
-systemctl enable --now gromox-event gromox-timer
+systemctl enable --now gromox-istore
 ```
 
 ## gromox-http

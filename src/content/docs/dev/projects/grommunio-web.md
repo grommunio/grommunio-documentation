@@ -166,13 +166,13 @@ cp -p /usr/share/grommunio-web-dev/debug.php.dist /usr/share/grommunio-web-dev/d
 
 At last, adjust (or copy) the nginx config file `/usr/share/grommunio-common/nginx/locations.d/grommunio-web.conf` by replacing
 
-``` text
+```text
 alias /usr/share/grommunio-web/;
 ```
 
 with
 
-``` text
+```text
 alias /usr/share/grommunio-web-dev/;
 ```
 
@@ -183,7 +183,9 @@ After changing the configuration, validate your nginx configuration with the `ng
 For performance reasons, the languages are loaded into the shared memory of the running system. After changes to the translation files, re-generate the gettext strings (see `Makefile`) and make sure you clear the shared memory segment for the cache:
 
 ``` sh
-ipcrm -M 0x950412de
+ipcrm -M 0x150412de
 ```
+
+A segment created before this key change used the gettext magic `0x950412de`. Remove that one the same way if it is still allocated.
 
 The translations are managed through a [Weblate project](https://hosted.weblate.org/projects/grommunio/grommunio-web/). Contributions are regularly monitored and integrated in the release cycles of grommunio Web.

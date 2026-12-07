@@ -47,8 +47,6 @@ Gromox documentation consists of at least a dozen manual pages ("manpages") on i
 
 - [mod_rewrite(4gx)](/man/mod_rewrite-4gx/) — Handler for altering HTTP request URIs before processing
 
-- [timer(8gx)](/man/timer-8gx/) — deferred command executor
-
 ### Exchange subsystem and its components
 
 - [exchange_emsmdb(4gx)](/man/exchange_emsmdb-4gx/) — Handler for the Wire Format Protocol (Outlook/Exchange RPCs) and Remote Operations Protocol
@@ -171,8 +169,6 @@ Gromox documentation consists of at least a dozen manual pages ("manpages") on i
 
 - [mysql_adaptor(4gx)](/man/mysql_adaptor-4gx/) — MySQL/MariaDB connector for user metadata and authentication
 
-- [timer_agent(4gx)](/man/timer_agent-4gx/) — Client for [timer(8gx)](/man/timer-8gx/)
-
 ### Historic commands that have been removed
 
 The following is a list of programs that no longer exist. It is intended solely to capture keyword searches within the documentation for said obsolete/removed commands.
@@ -243,13 +239,9 @@ A list of components and the config files they potentially use.
 
 - [pop3(8gx)](/man/pop3-8gx/): /etc/gromox/authmgr.cfg, /etc/gromox/event_proxy.cfg, /etc/gromox/imap.cfg, /etc/gromox/ldap_adaptor.cfg, /etc/gromox/mysql_adaptor.cfg
 
-- [timer(8gx)](/man/timer-8gx/): /etc/gromox/timer.cfg
-
-- [timer_agent(4gx)](/man/timer_agent-4gx/) inside [http(8gx)](/man/http-8gx/), [zcore(8gx)](/man/zcore-8gx/): /etc/gromox/timer_agent.cfg
-
 - [user_filter(4gx)](/man/user_filter-4gx/) inside [http(8gx)](/man/http-8gx/), [imap(8gx)](/man/imap-8gx/), [pop3(8gx)](/man/pop3-8gx/): /etc/gromox/gromox.cfg
 
-- [zcore(8gx)](/man/zcore-8gx/): /etc/gromox/authmgr.cfg, /etc/gromox/zcore.cfg, /etc/gromox/ldap_adaptor.cfg, /etc/gromox/mysql_adaptor.cfg, /etc/gromox/timer_agent.cfg
+- [zcore(8gx)](/man/zcore-8gx/): /etc/gromox/authmgr.cfg, /etc/gromox/zcore.cfg, /etc/gromox/ldap_adaptor.cfg, /etc/gromox/mysql_adaptor.cfg
 
 ### Listing of components per config file
 
@@ -301,10 +293,6 @@ A list of components and the config files they potentially use.
 
 - /etc/gromox/pop3.cfg: used by the [pop3(8gx)](/man/pop3-8gx/) process.
 
-- /etc/gromox/timer.cfg: used by the [timer(8gx)](/man/timer-8gx/) process.
-
-- /etc/gromox/timer_agent.cfg: used by the [timer_agent(4gx)](/man/timer_agent-4gx/) component, accessed process-wise by [http(8gx)](/man/http-8gx/), [zcore(8gx)](/man/zcore-8gx/).
-
 - /etc/gromox/zcore.cfg: used by the [zcore(8gx)](/man/zcore-8gx/) process.
 
 ## Databases
@@ -341,9 +329,7 @@ Below is a general overview of sockets that would be commonly used for Mail User
 
 - \[::1\]:5555 — [midb(8gx)](/man/midb-8gx/) service
 
-- \[::1\]:6666 — [timer(8gx)](/man/timer-8gx/) service
-
-- \[::1\]:33333 — [event(8gx)](/man/event-8gx/) service
+- /run/gromox/event.sock — [event(8gx)](/man/event-8gx/) service
 
 - /run/gromox/zcore.sock — [zcore(8gx)](/man/zcore-8gx/)
 
@@ -353,9 +339,9 @@ Below is a general overview of sockets that would be commonly used for Mail User
 
 - /usr/share/gromox/folder_names.txt: Translations for essential folders in a message store.
 
-- /usr/share/gromox/lang_charset.txt: mapping from language code to character set
-
 - /usr/share/gromox/lcid.txt: mapping between locale IDs and names
+
+- /usr/share/gromox/meeting_prefixes.txt: Translations of the subject prefixes of meeting responses and cancellations
 
 - /usr/share/gromox/mime_extension.txt: mapping between file extensions and MIME types (if you also have /etc/mime.types, it will be used too, but it is optional)
 
@@ -380,7 +366,7 @@ Below is a general overview of sockets that would be commonly used for Mail User
 
 Daemons emit a mostly consistent log messages on authentication failures that can be matched with (PCRE):
 
-/rhost=\\(\S+)?\\\S\* user=(\S+) .\*(auth\|login.\*\|logon) rejected:/
+/rhost=\\\[(\S+)?\\\]\S\* user=(\S+) .\*(auth\|login.\*\|logon) rejected:/
 
 Operation texts can be "HTTP auth rejected" (http), "zs_logon rejected" (zcore), "zs_logon_token rejected" (zcore), "LOGIN phase0 rejected" (imap), "LOGIN phase1 rejected" (imap), "LOGIN phase2 rejected" (imap), "login rejected" (pop3).
 

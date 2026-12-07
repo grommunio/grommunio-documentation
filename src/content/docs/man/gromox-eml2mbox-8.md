@@ -15,7 +15,7 @@ gromox-eml2mbox — Utility for converting RFC5322 Internet Mail messages into a
 
 ## Description
 
-gromox-eml2mbox reads one or more RFC5322-formated e-mail messages and re-exports them as a Unix mbox to stdout. The purpose is to make messages openable with command-line MUAs such as Alpine <https://alpineapp.email/>.
+gromox-eml2mbox reads one or more RFC5322-formated e-mail messages and re-exports them as a Unix mbox to stdout. The purpose is to make messages openable with command-line MUAs such as [Alpine](https://alpineapp.email/).
 
 ## Examples
 

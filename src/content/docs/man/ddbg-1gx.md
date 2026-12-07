@@ -69,9 +69,6 @@ Convert a HTML document to RTF.
 <dfn class="gx-param">--htmltotext</dfn>  
 Convert a HTML document to plaintext.
 
-<dfn class="gx-param">--langtocset</dfn>  
-Show the preferred 8-bit character set associated with a given language tag (identifier in the style of XPG4 locales, but only a few well-known fixed strings are accepted, e.g. "zh_TW").
-
 <dfn class="gx-param">--langtolcid</dfn>  
 For a given language tag (RFC 5646 form, e.g. "en-US"), show the corresponding numeric Windows locale identifier (LCID).
 
@@ -84,11 +81,11 @@ Produce an MJSON digest object for a RFC5322 message.
 <dfn class="gx-param">--mimetoext</dfn>  
 For a given MIME type (IANA Media Type), show the typical filename extension used for it.
 
-<dfn class="gx-param">--lzxdec</dfn>  
-Uncompress an lzxpress data stream.
+<dfn class="gx-param">--lzxpdec</dfn>  
+Uncompress an LZXpress/XCA data stream.
 
-<dfn class="gx-param">--lzxenc</dfn>  
-Compress data stream with lzxpress.
+<dfn class="gx-param">--lzxpenc</dfn>  
+Compress data stream with LZXpress/XCA.
 
 <dfn class="gx-param">--qpdecode</dfn>  
 Decode some Quoted-Printable text.
@@ -110,11 +107,11 @@ Decompress RTFCP (either "MELA" or "LZFU") to RTF.
 
 ## Environment variables
 
-GROMOX_HTMLTOPLAIN can be set to "chawan", "pandoc", "w3m", "internal" to pick one particular htmltoplain implementation. If unset or set to "auto", all of these converters are tried until a working one is found.
+GROMOX_HTMLTOPLAIN can be set to "chawan", "pandoc", "w3m", "soffice", "internal" to pick one particular htmltoplain implementation. If unset or set to "auto", all of these converters are tried until a working one is found.
 
-GROMOX_HTMLTORTF can be set to "pandoc" or "internal" to pick a particular htmltortf implementation. If unset or set to "auto", all of these converters are tried until a working one is found.
+GROMOX_HTMLTORTF can be set to "soffice", "pandoc" or "internal" to pick a particular htmltortf implementation. If unset or set to "auto", all of these converters are tried until a working one is found.
 
-GROMOX_RTFTOHTML can be set to "pandoc", "internal" or "internal.asi" to pick a particular htmltortf implementation. If unset or set to "auto", all of these converters are tried until a working one is found.
+GROMOX_RTFTOHTML can be set to "soffice", "pandoc", "internal" or "internal.asi" to pick a particular rtftohtml implementation. If unset or set to "auto", all of these converters are tried until a working one is found.
 
 ## Examples
 

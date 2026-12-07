@@ -10,7 +10,6 @@ $ ps auwwx | grep gromox
 USER       PID %CPU %MEM     VSZ     RSS COMMAND
 gromox    2273  0.0  0.1  226612   68804 /usr/libexec/gromox/delivery-queue
 gromox    2274  0.0  0.0  753708   46168 /usr/libexec/gromox/pop3
-gromox    2275  0.0  0.0 4294568   10652 /usr/libexec/gromox/timer
 gromox    2329  0.0  0.3 2757436  239096 /usr/libexec/gromox/midb
 gromox    2551  0.0  1.7 2476752 1123772 /usr/libexec/gromox/imap
 gromox    2575  0.0  0.0 4425996   14016 /usr/libexec/gromox/event

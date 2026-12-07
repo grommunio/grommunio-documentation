@@ -9,7 +9,7 @@ Observations on Exchange Server's EWS
 
 ## Store Id (StoreId format)
 
-``` text
+```text
 // StoreId: <base64>
 00000000  2e 00 00 00 00 85 86 83  1a be d9 c1 41 94 c5 5d  |............A..]|
 00000010  3d 89 01 75 99 01 00 01  00 00 00 a5 18 7b 6f bc  |=..u.........{o.|
@@ -29,7 +29,7 @@ uint8_t ??;
 
 ## Store ID (HexEntryId)
 
-``` text
+```text
 00000000  00 00 00 00 85 86 83 1a  be d9 c1 41 94 c5 5d 3d  |...........A..]=|
 00000010  89 01 75 99 01 00 01 00  00 00 a5 18 7b 6f bc dc  |..u.........{o..|
 00000020  ea 1e d0 3c 56 57 00 00  00 00 00 0f 00 00        |...<VW........|
@@ -40,7 +40,7 @@ This is just the center portion of the StoreId form.
 
 ## Store Id (EwsId base64 form)
 
-``` text
+```text
 00000000  01 03 24 00 37 65 36 31  36 37 35 34 2d 32 37 38  |..$.7e616754-278|
 00000010  64 2d 34 39 62 62 00 2d  38 30 35 61 2d 30 66 37  |d-49bb.-805a-0f7|
 00000020  38 36 34 66 65 33 64 63  35 00 2e 00 00 03 85 86  |864fe3dc5.......|
@@ -52,7 +52,7 @@ This is just the center portion of the StoreId form.
 
 ## Store Id (EwsLegacyId base64 form)
 
-``` text
+```text
 00000000  01 00 10 00 75 73 65 72  35 40 67 72 61 6d 6d 01  |....user5@gramm.|
 00000010  2e 6e 65 74 00 2e 00 00  03 85 86 83 1a be d9 c1  |.net............|
 00000020  41 94 c5 5d 3d 89 01 75  99 01 00 01 00 00 01 a5  |A..]=..u........|
@@ -77,7 +77,7 @@ GUID store_guid;
 
 ## Folder Id
 
-``` text
+```text
 00000000  00 03 24 00 62 62 30 30  66 37 63 66 2d 30 62 39  |..$.bb00f7cf-0b9|
 00000010  34 2d 34 66 61 62 2d 38  65 66 35 2d 32 33 31 66  |4-4fab-8ef5-231f|
 00000020  30 62 63 34 30 34 31 36  00 2e 00 00 00 00 00 a2  |0bc40416........|
@@ -97,7 +97,7 @@ uint16_t eid_length = 0x2e;
 
 ## Message Id
 
-``` text
+```text
 00000000  00 03 24 00 62 62 30 30  66 37 63 66 2d 30 62 39  |..$.bb00f7cf-0b9|
 00000010  34 2d 34 66 61 62 2d 38  65 66 35 2d 32 33 31 66  |4-4fab-8ef5-231f|
 00000020  30 62 63 34 30 34 31 36  00 46 00 00 00 00 00 a2  |0bc40416.F......|
@@ -119,7 +119,7 @@ uint16_t eid_length = 0x46;
 
 ## Change Key
 
-``` text
+```text
 00000000  01 00 00 00                                       |....|
 00000004
 
@@ -151,7 +151,7 @@ type=1 for folders, type=9 for messages, type=15 for calendar items. CK may be j
 
 ## Subscription Ids
 
-``` text
+```text
 00000000  1a 00 73 72 76 2d 65 78  63 68 61 6e 67 65 2d 30  |..srv-exchange-0|
 00000010  31 2e 67 72 61 6d 6d 6d  2e 6e 65 74 10 00 00 00  |1.grammm.net....|
 00000020  23 ec 54 d2 16 4a 59 44  8c 8f 36 c5 07 2d d5 8b  |#.T..JYD..6..-..|

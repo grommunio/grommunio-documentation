@@ -53,7 +53,7 @@ Include Folder Associated Information (FAI), a.k.a. MAPI_ASSOCIATED messages in 
 Show properties in detail (enhances <strong>-t</strong>).
 
 <dfn class="gx-param">-r</dfn>  
-Process folders recursively. (Only in conjunction with GXMT export.)
+Process folders recursively. (Only in conjunction with GXMT export.) The contents of a search folder that is reached through recursion are not exported, since they are links to messages in other folders. A search folder that is named on the command line is exported with the messages it lists.
 
 <dfn class="gx-param">-s</dfn>  
 Mark objects for splicing when later imported. For example, objects exported from, and originally located in Sent Items are, upon import, placed in the target mailbox's Sent Items.
@@ -67,6 +67,10 @@ Source mail store from which to load the message from. For the public folder of 
 <dfn class="gx-param">--loglevel</dfn> <em>n</em>  
 Maximum verbosity of general logging (not connected to <strong>-p, -t or</strong> <strong>-v). 1=crit, 2=error, 3=warn, 4=notice, 5=info, 6=debug.</strong>\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">4<em> </em><em>(notice)</em></span>
+
+## Exit status
+
+The exit status is 0 on success. If a message of a folder cannot be read during GXMT export, the message is skipped, the export continues, and the exit status is non-zero at the end. A GXMT stream has no end marker, so consumers need to evaluate the exit status to know whether the stream is complete.
 
 ## Examples
 

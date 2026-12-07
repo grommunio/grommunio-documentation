@@ -65,7 +65,7 @@ sidebar:
 
 Support is available through grommunio GmbH and its partners. See <https://grommunio.com/> for details. A community forum is at <https://community.grommunio.com/>.
 
-For direct contact and supplying information about a security-related responsible disclosure, contact [security@grommunio.com](mailto:security@grommunio.com).
+For direct contact and supplying information about a security-related responsible disclosure, contact <security@grommunio.com>.
 
 ## Contributing
 

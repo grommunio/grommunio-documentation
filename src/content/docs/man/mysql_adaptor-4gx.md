@@ -73,12 +73,12 @@ The path name of an optional client private key file for authentication.\
 This controls what to do when a database schema update is available. Because the mysql_adaptor component is loaded by many programs across potentially multiple machines, the basic default is to do nothing.
 
 <strong>host:</strong><em>xyz</em>  
-Perform automatic schema upgrades if the program which has loaded mysql_adaptor is [http(8gx)](/man/http-8gx/) and only if http.cfg's <strong>host_id</strong> value matches <em>xyz</em>.
+Perform automatic schema upgrades in the process with the istore-director role (influenced by gromox.cfg:istore_standalone), and only if the <strong>host_id</strong> value in gromox.cfg matches <em>xyz</em>.
 
 (any other value)  
 No automatic schema upgrades are performed in the process which has loaded the component. The component may be unable to process or produce certain data, e.g. if it relies on a table that has not yet been created. Generally, no restart is needed when that upgrade is finally performed, because SQL queries just start working. However, there may be some caches, e.g. in the [zcore(8gx)](/man/zcore-8gx/) address book that could remain empty until the refresh timer expires or a manual reload is triggered.
 
-<span class="gx-deflabel">Default:</span> <span class="gx-default">host:(system_hostname)</span>
+<span class="gx-deflabel">Default:</span> <span class="gx-default">(unset). The result is the same as for "any other value".</span>
 
 ## Signals
 

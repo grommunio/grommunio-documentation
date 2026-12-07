@@ -73,6 +73,8 @@ Verbose mode.
 
 - purge-datafiles: remove orphaned attachments/content files from disk
 
+- purge-orphan-perms: remove permission entries of users that no longer exist
+
 - purge-softdelete: remove soft-deleted items from a folder
 
 - recalc-sizes: recalculate store size
@@ -216,15 +218,19 @@ When a folder's soft-delete flag changes, the messages and subfolders within are
 
 ### Synopsis
 
-<strong>exaddrxlat -m</strong> <em>file</em> \[<strong>-r</strong>\] <em>folder_spec</em>\[...\]
+<strong>exaddrxlat \[-m</strong> <em>file</em>\] \[<strong>-r</strong>\] <em>folder_spec</em>\[...\]
 
 ### Description
 
-Scans messages in the given folders and replaces PR_ADDRTYPE="EX" and related properties by SMTP addresses.
+Scans messages in the given folders and replaces PR_ADDRTYPE="EX" and related properties by pure SMTP addressing.
 
-MAPI as a system supports referencing message participants with arbitrary address types, including, but not limited to, SMTP, EX (Exchange/ActiveDirectory DN), FAX numbers, etc.
+MAPI as a system supports referencing message participants with arbitrary address types, including, but not limited to, SMTP, EX (Exchange/ActiveDirectory DN), FAX numbers, etc. When messages are migrated from one Exchange system to another system (Exchange or not), the EX-style addresses usually lose their meaning.
 
-Contemporary Exchange systems (\>= 2010) and/or Outlook versions should be adding secondary metadata when receiving/sending messages such that EX-typed participants become a EX+SMTP hybrid. Really old messages may lack the properties, and GUIs may fail to fill the To: line when replying to old messages. exaddrxlat will replace EX and EX+SMTP hybrids by pure SMTP ones, removing most historic Exchange Directory and ActiveDirectory information.
+Contemporary Exchange systems (\>= 2010) and/or Outlook versions generally construct sender/recipient metadata in MAPI objects as EX+SMTP hybrids. Older messages might be EX-only. When a MUA is too simplistic, it might ignore PR_SMTP_ADDRESS e.g. when replying to an old message, and then, due to the unresolvability of the imported EX address, might leave the To: line empty. exaddrxlat fixes that by switching to PR_ADDRTYPE=SMTP.
+
+When a message object has PR_SMTP_ADDRESS, exaddrxlat will use that to set PR_EMAIL_ADDRESS. If absent, the user map is consulted for how to translate existing PR_EMAIL_ADDRESS values to SMTP.
+
+Only properties for recipients and senders group are edited. There is no recursion into embedded messages or TNEF attachments like winmail.dat. The data in private contacts is not edited. Folder ACLs are not edited.
 
 ### Options
 
@@ -290,7 +296,7 @@ Maximum parallel execution factor. (Experimental.) 0 means autosizing. Only ping
 
 ### Description
 
-Runs the get_freebusy routine on the mailbox specified by the global -d/-u option(s) \[or the mailbox currently in scope when using foreach.\*\], and asks for free/busy status within the given time period.
+Runs the get_freebusy routine on the mailbox specified by the global -d/-u option(s) \[or the mailbox currently in scope when using foreach.\*\], and asks for free/busy status within the given time period. The X.500 organization name for resolving delegate entryids is read from exmdb_provider.cfg:x500_org_name.
 
 ### Options
 
@@ -385,6 +391,27 @@ Forcibly rerun the sync routine for a single specific folder. See section "Folde
 ## purge-datafiles
 
 The "purge-datafiles" RPC makes exmdb_provider remove attachment and content files from disk that are no longer referenced by any message.
+
+## purge-orphan-perms
+
+### Synopsis
+
+<strong>purge-orphan-perms</strong> \[<strong>-n</strong>\]
+
+### Description
+
+Removes the permission entries of all folders in the store whose username is no longer found in the user database (e.g. because the user was deleted). The command stops at the first folder where the user database cannot be queried.
+
+### Subcommand options
+
+<dfn class="gx-param">-n</dfn>  
+Only list the entries that would be removed.
+
+### Examples
+
+- To clean up all mailboxes: gromox-mbop foreach.mb purge-orphan-perms
+
+- To clean up the public folders of a domain: gromox-mbop -u @example.com purge-orphan-perms
 
 ## purge-softdelete
 
@@ -489,7 +516,7 @@ Second, provided Gromox has default folder name translations for the desired loc
 Run a trivial performance test against exmdb by repeatedly setting the folder names.
 
 <dfn class="gx-param">-l</dfn> <em>d</em>  
-A locale identifier in the form of <em>language</em><strong>\_\[</strong><em>territory</em><strong>\],</strong> where language is a ISO 639-1 code and territory is a ISO 3166-1 Alpha 2 code, e.g. ja_JP, pt_BR, pt_PT. This is like the well-known XPG/POSIX locale identifier syntax <https://www.gnu.org/software/libc/manual/html_node/Locale-Names.html>, but no Codeset and no Modifier should be used in Gromox.
+A locale identifier in the form of <em>language</em><strong>\_\[</strong><em>territory</em><strong>\],</strong> where language is a ISO 639-1 code and territory is a ISO 3166-1 Alpha 2 code, e.g. ja_JP, pt_BR, pt_PT. This is like the well-known [XPG/POSIX locale identifier syntax](https://www.gnu.org/software/libc/manual/html_node/Locale-Names.html), but no Codeset and no Modifier should be used in Gromox.
 
 <dfn class="gx-param">-v</dfn>  
 Verbose mode. (Same as global -v.)
@@ -532,11 +559,11 @@ Issue the SQLite ".vacuum" command on the user's exchange.sqlite3 file in an att
 
 ### Synopsis
 
-<strong>zaddrxlat -m</strong> <em>file</em> <strong>\[-r\]</strong> <em>folder_spec</em><strong>\[...\]</strong>
+<strong>zaddrxlat \[-m</strong> <em>file</em><strong>\] \[-r\]</strong> <em>folder_spec</em><strong>\[...\]</strong>
 
 ### Description
 
-Scans messages in the given folders and replaces PR_ADDRTYPE="ZARAFA" and related properties by normal SMTP addresses. See [gromox-kdb2mt(8)](/man/gromox-kdb2mt-8/) section "ZARAFA Address Type" for some details. The use case for zaddrxlat is for fixing up addresses after the fact, i.e. when the administrator forgot to employ a user map at the time of running kdb2mt. zaddrxlat does not change ACLs.
+Scans messages in the given folders and replaces PR_ADDRTYPE="ZARAFA" and related properties by normal SMTP addresses. See [gromox-kdb2mt(8)](/man/gromox-kdb2mt-8/) section "ZARAFA Address Type" for some details. The use case for zaddrxlat is for fixing up addresses after the fact, i.e. when the administrator forgot to employ a user map at the time of running kdb2mt. zaddrxlat shares the same operational behaviors as exaddrxlat, e.g. giving preference to PR_SMTP_ADDRESS before consulting the user map.
 
 ### Options
 

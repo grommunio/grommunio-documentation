@@ -35,7 +35,8 @@ Der Software-Komponentenstapel des grommunio ist modular aufgebaut und besteht a
 |----|----|----|
 | **gromox-delivery**, **gromox-delivery-queue** | Lokaler Zustellagent, der von Postfix empfangene Nachrichten in E-Mail-Speicher ablegt | grommunio Groupware |
 | **gromox-event** | Software-Bus-Mechanismus für die Interprozesskommunikation (IPC), der die Kommunikation zwischen mehreren Prozessen ermöglicht, die gleichzeitig auf mehreren Rechnern laufen. | grommunio-Groupware |
-| **gromox-http** | HTTP/RPCH-Protokollhandler (RPC-over-HTTP, MAPI-over-HTTP, EWS, optionaler FastCGI-Passthrough); hostet zudem die Informationsspeicher-/Mailbox-Engine (exmdb_provider) | grommunio Groupware |
+| **gromox-http** | HTTP/RPCH-Protokollhandler (RPC-over-HTTP, MAPI-over-HTTP, EWS, optionaler FastCGI-Passthrough) | grommunio Groupware |
+| **gromox-istore** | Informationsspeicher-/Mailbox-Engine (exmdb_provider) in einem eigenen Prozess; mit `istore_standalone=0` läuft sie stattdessen in gromox-http | grommunio Groupware |
 | **gromox-imap** | IMAP-Schnittstelle, die IMAP-Clients branchenführende Leistung bietet | grommunio Groupware |
 | **gromox-pop3** | POP3-Schnittstelle | grommunio-Groupware |
 | **gromox-zcore** | Brückenprozess zwischen PHP-MAPI und exmdb | grommunio-Groupware |

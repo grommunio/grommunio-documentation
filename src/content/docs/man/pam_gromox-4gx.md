@@ -28,6 +28,10 @@ Gromox accounts are not mapped from or to any Unix accounts, so the pam_unix.so 
 Check for a specific privilege bit on the user account. Possible values for <em>s</em> are: <strong>exch</strong>, <strong>smtp</strong>, <strong>imap</strong>, <strong>pop3</strong>, <strong>chat</strong>, <strong>video</strong>, <strong>files</strong>, <strong>archive</strong>.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default"><em>smtp</em></span>
 
+<strong>canonicalize=</strong><em>yesno</em>  
+Allow the use of altnames and different lower-/upper spellings for authentication.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">yes</span>
+
 ## Configuration directives
 
 The usual config file location is /etc/gromox/pam.cfg.

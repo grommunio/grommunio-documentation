@@ -24,7 +24,7 @@ Gromox is a C++ codebase with some scripted helpers sprinkled in. (It can be bui
 - perl5
 - SQLite3
 - tinyxml2 \>= 8 (we use this for all things XML)
-- wmime \<https://github.com/grommunio/wmime/\>
+- wmime \<<https://github.com/grommunio/wmime/>\>
 - zlib
 
 Optional deps:
@@ -48,18 +48,16 @@ Optional deps:
 
 When the grommunio repository is known to zypper, one can request to install the dependencies of the SRPM, which conveniently brings in everything that was used to build Gromox in the first place. By extension, the same mechanism can be used for other source repositories such as libexmdbpp.
 
-``` 
-## zypper si -d gromox
-Loading repository data...
-Reading installed packages...
-Resolving package dependencies...
+    # zypper si -d gromox
+    Loading repository data...
+    Reading installed packages...
+    Resolving package dependencies...
 
-The following 62 NEW packages are going to be installed:
-  autoconf automake binutils [...]
-Overall download size: 70.8 MiB. Already cached: 0 B. After the operation,
-additional 284.5 MiB will be used.
-Continue? [y/n/v/...? shows all options] (y):
-```
+    The following 62 NEW packages are going to be installed:
+      autoconf automake binutils [...]
+    Overall download size: 70.8 MiB. Already cached: 0 B. After the operation,
+    additional 284.5 MiB will be used.
+    Continue? [y/n/v/...? shows all options] (y):
 
 ## Source build procedure
 
@@ -71,9 +69,7 @@ The rest of the documentation assumes that Gromox was configured with `--prefix=
 
 ### FreeBSD/OpenBSD
 
-``` 
-PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure CC=cc CXX=c++ CPPFLAGS=-I/usr/local/include LDFLAGS=-L/usr/local/lib --with-php=/usr/local/bin/php-config-8.5
-```
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure CC=cc CXX=c++ CPPFLAGS=-I/usr/local/include LDFLAGS=-L/usr/local/lib --with-php=/usr/local/bin/php-config-8.5
 
 - FreeBSD uses /usr/local/libdata/pkgconfig, but some software packages might, when built from source, install to /usr/local/lib/pkgconfig instead. (wmime does this.) Therefore, specifying PKG_CONFIG_PATH may become necessary.
 - Existing C++ libraries in /usr were built with clang and use (clang-libc++'s) `std::__1::basic_string`. If g++ is installed in the system, configure will use g++, but g++ will use GNU stdlibc++, which leads to references to `std::__cxx11::basic_string` instead. Therefore, specifying `CC=`/`CXX=` may become necessary to avoid link failures with undefined reference errors.
@@ -82,16 +78,14 @@ PKG_CONFIG_PATH=/usr/local/lib/pkgconfig ./configure CC=cc CXX=c++ CPPFLAGS=-I/u
 
 When OOCE is used, one may need to list some non-standard directories for everything to come together:
 
-``` 
-./configure LDFLAGS="-L/opt/ooce/lib/amd64"
-LD_LIBRARY_PATH=/opt/ooce/lib/amd64:/opt/ooce/mariadb-10.11/lib/amd64:/usr/local/lib make
-```
+    PKG_CONFIG_PATH=/usr/local/lib/pkgconfig:/opt/ooce/lib/pkgconfig ./configure
+    LD_LIBRARY_PATH=/opt/ooce/lib/amd64:/opt/ooce/mariadb-12.3/lib/amd64:/usr/local/lib make
 
 ### wmime notes
 
 If instead of wmime you want to use vmime, provided it is new enough, you can do so with:
 
-> ./configure wmime_CFLAGS="\$(pkg-config vmime --cflags)" wmime_LIBS="\$(pkg-config vmime --libs)"
+> ./configure vmime_CFLAGS="\$(pkg-config vmime --cflags)" vmime_LIBS="\$(pkg-config vmime --libs)"
 
 ### ASAN notes
 
@@ -100,7 +94,7 @@ The following additional developer options are available:
 - --with-asan: shorthand for enabling Address Sanitizer
 - --with-ubsan: shorthand for enabling UB Sanitizer
 
-Due to a [problem in libtool](2.4.7 <https://debbugs.gnu.org/56839/) and [ASAN](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=103930), it is necessary to also call `make` with the sanitizer libs (asan, ubsan or both, depending on choice) if they are shared libraries (usually gcc). The command is `make LIBS="-lasan -lubsan"`.
+Due to a [problem in libtool](<2.4.7 \<https://debbugs.gnu.org/56839/>) and [ASAN](https://gcc.gnu.org/bugzilla/show_bug.cgi?id=103930), it is necessary to also call `make` with the sanitizer libs (asan, ubsan or both, depending on choice) if they are shared libraries (usually gcc). The command is `make LIBS="-lasan -lubsan"`.
 
 ### stdlibc++ notes
 
@@ -110,10 +104,10 @@ When you build with <span class="title-ref">-D_GLIBCXX_DEBUG</span>, C++ librari
 
 - PHP command-line interface, to enable the scheduled/delayed message sending function.
 - A mail transfer agent, for the ability to receive messages from, and send messages to, remote SMTP servers on the Internet. Spam handling should also occur in the MTA chain.
-- For improved conversion from HTML to plaintext (in order of preference):
-  - chawan, or pandoc, or w3m
-- For improved conversion between HTML and RTF:
-  - pandoc
+- For improved conversion from HTML to plaintext (from high to low preference):
+  - chawan, pandoc, w3m, LibreOffice
+- For improved conversion between HTML and RTF (from high to low preference):
+  - LibreOffice or compatibles (`/usr/bin/soffice`), pandoc
 - If tinkering with databases, the `sqlite3` and `mysql` command-line clients may prove useful.
 - If tinkering with coredumps, the `zstd` utility for decompressing files from `/var/lib/systemd/coredump` will help.
 
@@ -160,13 +154,13 @@ Gromox services run in a privilege-reduced context. To that end, `system/sysuser
 
 The directory `/var/lib/gromox` and all contents shall be owned by user `gromox` or `grommunio`. (The latter would be the grommunio-admin-api user, but is not created by Gromox's sysusers file.) The group owner shall be `gromox` with read-write permission. Others should not have any access whatsoever. This is all so that Gromox services and AAPI services alike can read/write to it irrespective of the creator of files.
 
-``` text
+```text
 drwxrwx--- 5 gromox gromox 62 Feb 13 23:15 /var/lib/gromox
 ```
 
 The directory `/etc/gromox` and all contents are supposed to be owned by user `root` or `grommunio`, be owned by group `gromoxcf` read-only, and be otherwise inaccessible. Gromox has no need to update config files at all, just read them. One exception is `pam.cfg` which, if it exists, has to be readable by arbitrary programs.
 
-``` text
+```text
 drwxr-x--x 2 grommunio gromoxcf  64 Feb 20 21:47 /etc/gromox
 -rw-r----- 1 grommunio gromoxcf 128 Feb 20 21:47 /etc/gromox/gromox.cfg
 -rw-r----- 1 grommunio gromoxcf 128 Feb 20 21:47 /etc/gromox/mysql_adaptor.cfg

@@ -40,6 +40,10 @@ In gromox-zcore, this is treated as an alias for zcore_fd_limit.
 <dfn class="gx-param">outgoing_smtp_url</dfn>  
 See [gromox.cfg(5)](/man/gromox-cfg-5/):outgoing_smtp_url.
 
+<dfn class="gx-param">zcore_auth_oidc</dfn>  
+Enable OpenID Connect (OIDC) access token login for Exchange ActiveSync (EAS) through <strong>mapi_logon_oidc</strong>. Requires oidc_issuer and oidc_audiences. The verifier module is always loaded and stays idle while no oidc\_\* directive is set. Startup fails if the verifier cannot be configured. This checks account status and ActiveSync permission before creating a session. Password login and the separate static token web single sign-on (SSO) service retain their existing behavior. The audience of the EAS client, for example <em>gromox-eas</em>, has to be listed in oidc_audiences. Changes to this switch or the OIDC settings require a process restart.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">false</span>
+
 <dfn class="gx-param">zcore_fd_limit</dfn>  
 Request that the file descriptor table be at least this large. The magic value 0 indicates that the system default hard limit (rlim_max, cf. setrlimit(2)) should be used.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
@@ -82,9 +86,6 @@ The maximum number of recipients that an e-mail is allowed to have.\
 <dfn class="gx-param">rpc_proxy_connection_num</dfn>  
 The maximum number of (idle) connections towards Information Store homeservers that are kept alive for rapid re-use.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">10</span>
-
-<dfn class="gx-param">submit_command</dfn>  
-<span class="gx-deflabel">Default:</span> <span class="gx-default">/usr/bin/php /usr/share/gromox/submit.php</span>
 
 <dfn class="gx-param">user_cache_interval</dfn>  
 Sets the time how long the MAPI profile is cached before it is written to disk.\

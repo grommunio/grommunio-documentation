@@ -27,7 +27,7 @@ TB <em>also</em> performs AutoDiscover.
 
 ## config-v1.1.xml
 
-The Thunderbird wiki at <https://wiki.mozilla.org/Thunderbird:Autoconfiguration> is quite lacking as of 2026-07-01. It has neither formal ABNF syntax, nor does it mention possible values for certain XML attributes. One has to resort to looking at source code, <https://github.com/mozilla/releases-comm-central/blob/master/mail/components/accountcreation/modules/readFromXML.sys.mjs#L78>.
+The TB [wiki page for Autoconfig's syntax](https://wiki.mozilla.org/Thunderbird:Autoconfiguration) is quite lacking as of 2026-07-01. It has neither formal ABNF syntax, nor does it mention possible values for certain XML attributes. One has to resort to looking at TB's [source code](https://github.com/mozilla/releases-comm-central/blob/master/mail/components/accountcreation/modules/readFromXML.sys.mjs#L78).
 
 In Thunderbird 140, incomingServers may be of type "imap", "pop3", "nntp", "exchange". The comm-central master has some more values.
 

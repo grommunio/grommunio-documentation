@@ -19,6 +19,8 @@ The event daemon is a software bus, inter-process communication (IPC) mechanism 
 
 In practice, it is used by [midb(8gx)](/man/midb-8gx/), [pop3(8gx)](/man/pop3-8gx/) and [imap(8gx)](/man/imap-8gx/) to notify [imap(8gx)](/man/imap-8gx/) instances of changed folder/message states.
 
+The built-in config defaults are for a single-server setup, so the event bus daemon listens on just a locally-reachable AF_UNIX socket. In a multi-server setup, all IMAP, POP and MIDB daemons serving an indivisible user set must share an event daemon (running somewhere). An indivisible user set (formally an equivalence class) contains a starting user, u, and every other user who shares an IMAP, POP or MIDB node with u, or shares indirectly through an unbroken chain of shared nodes and (IMAP/POP/MIDB) services.
+
 ## Options
 
 <dfn class="gx-param">-c</dfn> <em>config</em>  
@@ -38,15 +40,16 @@ The usual config file location is /etc/gromox/event.cfg.
 
 <dfn class="gx-param">event_hosts_allow</dfn>  
 A space-separated list of individual host addresses that are allowed to converse with the event service. The addresses must conform to [gromox(7)](/man/gromox-7/) § "Host addresses". No networks and no CIDR notations are permitted.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">::1</span>
+<span class="gx-deflabel">Default:</span> <span class="gx-default">unix:</span>
+
+<dfn class="gx-param">event_listen</dfn>  
+<span class="gx-deflabel">Default:</span> <span class="gx-default">unix:/run/gromox/event.sock</span>
 
 <dfn class="gx-param">event_listen_ip</dfn>  
-The IPv6 socket address for exposing the event service on. The address must conform to [gromox(7)](/man/gromox-7/) § "Host addresses".\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">::1</span>
+Obsoleted in favor of <strong>event_listen</strong>.
 
 <dfn class="gx-param">event_listen_port</dfn>  
-The TCP port number for exposing the event service on.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">33333</span>
+Obsoleted in favor of <strong>event_listen</strong>.
 
 <dfn class="gx-param">event_log_file</dfn>  
 Target for log messages here. Special values: "<em>-</em>" (stderr/syslog depending on parent PID) or "<em>syslog</em>" are recognized.\

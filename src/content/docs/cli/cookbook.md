@@ -237,7 +237,7 @@ into another (or an emptied) mailbox:
 ```bash
 gromox-exm2mt -u alice@example.com -ars / > alice.mt   # -s: splice into the target's own folders
 gromox-mt2exm -u restore-alice@example.com < alice.mt
-systemctl restart gromox-http gromox-midb gromox-zcore
+systemctl restart gromox-istore gromox-http gromox-midb gromox-zcore
 ```
 
 Full procedures — checksummed backup sets, disaster recovery onto a fresh

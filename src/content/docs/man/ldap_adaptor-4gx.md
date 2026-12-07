@@ -17,7 +17,7 @@ Gromox versions 1.33 and onwards have support for using different LDAP servers p
 
 ## Configuration directives
 
-The configuration file, /etc/gromox/ldap_adaptor.cfg, serves not only the ldap_adaptor component, but is also read by the Grommunio Admin API.
+The configuration file, /etc/gromox/ldap_adaptor.cfg, serves not only the ldap_adaptor component, but is also read by the Grommunio Admin API. LDAP connection paramters can be defined per-organization through the MariaDB table `orgparam` and `default_orgparam`.
 
 ### Gromox directives
 

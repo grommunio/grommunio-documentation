@@ -31,15 +31,11 @@ Interval in which to scan /var/lib/gromox/queue/cache.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">5</span>
 
 <dfn class="gx-param">lda_mrautoproc</dfn>  
-Perform meeting request autoprocessing. This feature is currently experimental. Requires lda_twostep_ruleproc to be enabled.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">no</span>
+Perform meeting request autoprocessing after the rules of a delivered message have run. Meeting requests are entered into the recipient's calendar as tentative, room and equipment mailboxes accept or decline them according to their booking settings, and responses and cancellations update the calendar items.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">yes</span>
 
 <dfn class="gx-param">lda_relay_unknown_recipients</dfn>  
 -\> See [gromox.cfg(5)](/man/gromox-cfg-5/) manpage instead!
-
-<dfn class="gx-param">lda_twostep_ruleproc</dfn>  
-If set to <em>1</em>, an alternate rule processor codebase will be used which supports cross-store moves, forwarding and OOF condition but (at this time) no delegation or autoreply.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
 
 <dfn class="gx-param">response_audit_capacity</dfn>  
 Keep track of at most this many {From address, To address} pairs for bounce reports in memory.\
@@ -58,6 +54,8 @@ See [gromox.cfg(5)](/man/gromox-cfg-5/):x500_org_name.
 ## Notes
 
 Out-of-office replies are only generated when one of the recipient's addresses (primary or alias) appears in the To, Cc or Bcc line of the message, cf. RFC 5230 section 4.5. Mail that reaches a mailbox only by way of e.g. a distribution group thus produces no OOF reply.
+
+Rule conditions on the message class of automatic replies (IPM.Note.Rules.OofTemplate.Microsoft) only match replies that carry that class, e.g. from Exchange in TNEF form. The Out of Office replies Gromox sends arrive as IPM.Note.
 
 ## Files
 

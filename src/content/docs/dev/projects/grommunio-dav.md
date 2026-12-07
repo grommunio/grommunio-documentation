@@ -52,7 +52,7 @@ sidebar:
 
 - (Optional) Setup of DNS SRV records for simplified account configuration is recommended:
 
-  ``` text
+  ```text
   _carddavs._tcp 86400 IN SRV 10 20 443 my.example.com.
   _caldavs._tcp  86400 IN SRV 10 20 443 my.example.com.
   _caldavs._tcp  86400 IN TXT path=/dav
@@ -72,7 +72,7 @@ grommunio DAV uses [monolog](https://seldaek.github.io/monolog/) for logging. Ad
 
 Support is available through grommunio GmbH and its partners. See <https://grommunio.com/> for details. A community forum is at <https://community.grommunio.com/>.
 
-For direct contact and supplying information about a security-related responsible disclosure, contact [security@grommunio.com](mailto:security@grommunio.com).
+For direct contact and supplying information about a security-related responsible disclosure, contact <security@grommunio.com>.
 
 ## Contributing
 

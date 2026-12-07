@@ -87,10 +87,10 @@ Possible values for `ControlType` are given by `DTCT_` definitions in `mapidefs.
 </thead>
 <tbody>
 <tr>
-<td>Root container</td>
-<td>ABCONT</td>
-<td>unset</td>
-<td>unset</td>
+<td><p>Root container</p></td>
+<td><p>ABCONT</p></td>
+<td><p>unset</p></td>
+<td><p>unset</p></td>
 <td><ul>
 <li></li>
 </ul></td>
@@ -99,10 +99,10 @@ Possible values for `ControlType` are given by `DTCT_` definitions in `mapidefs.
 </ul></td>
 </tr>
 <tr>
-<td>GAL</td>
-<td>ABCONT</td>
-<td>GLOBAL</td>
-<td>unset</td>
+<td><p>GAL</p></td>
+<td><p>ABCONT</p></td>
+<td><p>GLOBAL</p></td>
+<td><p>unset</p></td>
 <td><ul>
 <li></li>
 </ul></td>
@@ -111,10 +111,10 @@ Possible values for `ControlType` are given by `DTCT_` definitions in `mapidefs.
 </ul></td>
 </tr>
 <tr>
-<td>NSPI container</td>
-<td>ABCONT</td>
-<td>LOCAL</td>
-<td>unset</td>
+<td><p>NSPI container</p></td>
+<td><p>ABCONT</p></td>
+<td><p>LOCAL</p></td>
+<td><p>unset</p></td>
 <td><ul>
 <li></li>
 </ul></td>
@@ -123,10 +123,10 @@ Possible values for `ControlType` are given by `DTCT_` definitions in `mapidefs.
 </ul></td>
 </tr>
 <tr>
-<td>Outlook AB</td>
-<td>ABCONT</td>
-<td>NOT_SPEC</td>
-<td>unset</td>
+<td><p>Outlook AB</p></td>
+<td><p>ABCONT</p></td>
+<td><p>NOT_SPEC</p></td>
+<td><p>unset</p></td>
 <td><ul>
 <li></li>
 </ul></td>
@@ -135,84 +135,84 @@ Possible values for `ControlType` are given by `DTCT_` definitions in `mapidefs.
 </ul></td>
 </tr>
 <tr>
-<td>Regular user</td>
-<td>MAILUSER</td>
-<td>MAILUSER</td>
-<td>MAILUSER | ACL</td>
-<td>1 pax</td>
-<td>1 pax</td>
+<td><p>Regular user</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>MAILUSER | ACL</p></td>
+<td><p>1 pax</p></td>
+<td><p>1 pax</p></td>
 </tr>
 <tr>
-<td>Shared mailbox</td>
-<td>MAILUSER</td>
-<td>MAILUSER</td>
-<td>unset</td>
-<td>1 pax</td>
-<td>1 pax</td>
+<td><p>Shared mailbox</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>unset</p></td>
+<td><p>1 pax</p></td>
+<td><p>1 pax</p></td>
 </tr>
 <tr>
-<td>E-mail user</td>
-<td>MAILUSER</td>
-<td>REMOTE_M</td>
-<td>REMOTE_MAILUSER</td>
-<td>World</td>
-<td>1 pax</td>
+<td><p>E-mail user</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>REMOTE_M</p></td>
+<td><p>REMOTE_MAILUSER</p></td>
+<td><p>World</p></td>
+<td><p>1 pax</p></td>
 </tr>
 <tr>
-<td>E-mail contact</td>
-<td>MAILUSER</td>
-<td>REMOTE_M</td>
-<td>REMOTE_MAILUSER</td>
-<td>World</td>
-<td>1 pax</td>
+<td><p>E-mail contact</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>REMOTE_M</p></td>
+<td><p>REMOTE_MAILUSER</p></td>
+<td><p>World</p></td>
+<td><p>1 pax</p></td>
 </tr>
 <tr>
-<td>Room</td>
-<td>MAILUSER</td>
-<td>MAILUSER</td>
-<td>ROOM</td>
-<td>Room</td>
-<td>Room</td>
+<td><p>Room</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>ROOM</p></td>
+<td><p>Room</p></td>
+<td><p>Room</p></td>
 </tr>
 <tr>
-<td>Equipment</td>
-<td>MAILUSER</td>
-<td>MAILUSER</td>
-<td>EQUIPMENT</td>
-<td>Board</td>
-<td>1 pax</td>
+<td><p>Equipment</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>EQUIPMENT</p></td>
+<td><p>Board</p></td>
+<td><p>1 pax</p></td>
 </tr>
 <tr>
-<td>Dist. list</td>
-<td>DISTLIST</td>
-<td>DISTLIST</td>
-<td>DISTLIST</td>
-<td>2 pax</td>
-<td>3 pax</td>
+<td><p>Dist. list</p></td>
+<td><p>DISTLIST</p></td>
+<td><p>DISTLIST</p></td>
+<td><p>DISTLIST</p></td>
+<td><p>2 pax</p></td>
+<td><p>3 pax</p></td>
 </tr>
 <tr>
-<td>Dynamic list</td>
-<td>MAILUSER</td>
-<td>AGENT</td>
-<td>AGENT</td>
-<td>2 pax+gear</td>
-<td>3 pax</td>
+<td><p>Dynamic list</p></td>
+<td><p>MAILUSER</p></td>
+<td><p>AGENT</p></td>
+<td><p>AGENT</p></td>
+<td><p>2 pax+gear</p></td>
+<td><p>3 pax</p></td>
 </tr>
 <tr>
-<td>Security group</td>
-<td>DISTLIST</td>
-<td>DISTLIST</td>
-<td>DISTLIST | ACL</td>
-<td>2 pax</td>
-<td>3 pax</td>
+<td><p>Security group</p></td>
+<td><p>DISTLIST</p></td>
+<td><p>DISTLIST</p></td>
+<td><p>DISTLIST | ACL</p></td>
+<td><p>2 pax</p></td>
+<td><p>3 pax</p></td>
 </tr>
 <tr>
-<td>Public folder</td>
-<td>FOLDER</td>
-<td>FORUM</td>
-<td>unset</td>
-<td>Folder+mail</td>
-<td>1 pax</td>
+<td><p>Public folder</p></td>
+<td><p>FOLDER</p></td>
+<td><p>FORUM</p></td>
+<td><p>unset</p></td>
+<td><p>Folder+mail</p></td>
+<td><p>1 pax</p></td>
 </tr>
 </tbody>
 </table>

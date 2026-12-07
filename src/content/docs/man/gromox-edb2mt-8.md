@@ -19,7 +19,7 @@ gromox-edb2mt — Utility for analysis of Exchange .edb files
 
 gromox-edb2mt reads one mailbox from an Exchange .edb file, and dumps the structure to stderr with -t/-p.
 
-edb2mt is not currently suitable for import of mailbox data, see also <https://github.com/libyal/libesedb/issues/68>.
+edb2mt is not currently suitable for import of mailbox data, as it was not touched since [an essential bug report](https://github.com/libyal/libesedb/issues/68) was opened.
 
 ## Options
 

@@ -13,7 +13,7 @@ sidebar:
 
 Files may contain markers like `\ansicpg1252` and/or `\ansicpg932` (Japanese), but the actual encoding is often specified by a font table entry instead, e.g.
 
-> ``` text
+> ```text
 > ```
 >
 > fonttbl{f35 fcharset128;} {f35 \<0x82\>\<0xAA\> actual raw bytes...} {f35 '82'aa ...or using apostrophe encoding}

@@ -62,29 +62,34 @@ Um gromox für den Betrieb mit mehreren Servern zu konfigurieren, führen Sie di
 **Konfigurationsdateien**
 
 ``` text
-# /etc/gromox/exmdb_provider.cfg
-# exmdb_hosts_allow replaces the former exmdb_acl.txt (Gromox 2.8+).
-# There is no exmdb host map any more — routing comes from the database (below).
-exmdb_hosts_allow=:: ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40 ::1
-listen_ip=::
+# /etc/gromox/gromox.cfg (alle Knoten)
+# Wird von gromox-istore (exmdb) und gromox-midb gelesen.
+exmdb_listen=[::]:5000
+midb_listen=[::]:5555
 
-# /etc/gromox/midb.cfg
-midb_hosts_allow=:: ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40 ::1
-midb_listen_ip=::
+# /etc/gromox/exmdb_provider.cfg (alle Knoten)
+# exmdb_hosts_allow ersetzt die frühere exmdb_acl.txt (Gromox 2.8+).
+# Es gibt keine exmdb-Hostzuordnung mehr – das Routing stammt aus der Datenbank (siehe unten).
+exmdb_hosts_allow=::1 ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40
 
-# /etc/gromox/midb_list.txt
+# /etc/gromox/midb.cfg (alle Knoten)
+midb_hosts_allow=::1 ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40
+
+# /etc/gromox/midb_list.txt (alle Knoten)
 /var/lib/gromox/user/mail1.example.net ::ffff:10.10.10.20 5555
 /var/lib/gromox/user/mail2.example.net ::ffff:10.10.10.30 5555
 /var/lib/gromox/user/mail3.example.net ::ffff:10.10.10.40 5555
 /var/lib/gromox/domain/ ::ffff:10.10.10.20 5555
 
-# /etc/gromox/event.cfg
-event_hosts_allow=:: ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40 ::1
-event_listen_ip=::
+# /etc/gromox/event.cfg (nur mail1, der den gemeinsamen Event-Daemon betreibt)
+# Lokalen Socket für die Daemons auf mail1 behalten, TCP für die anderen Knoten ergänzen.
+event_listen=unix:/run/gromox/event.sock [::]:33333
+event_hosts_allow=unix: ::1 ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40
 
-# /etc/gromox/timer.cfg
-timer_hosts_allow=:: ::ffff:10.10.10.20 ::ffff:10.10.10.30 ::ffff:10.10.10.40 ::1
-timer_listen_ip=::
+# /etc/gromox/event_proxy.cfg und /etc/gromox/event_stub.cfg (mail2 und mail3)
+# imap, pop3 und midb auf den Event-Daemon von mail1 verweisen.
+event_host=::ffff:10.10.10.20
+event_port=33333
 ```
 
 :::note[Das exmdb-Routing stammt aus der Datenbank]
@@ -97,12 +102,23 @@ Dateien in die oben gezeigten `*_hosts_allow`-Direktiven verlagert.
 
 `midb_list.txt` ist nach wie vor die **midb**-Multiserver-Zuordnung (Verzeichnispräfix → midb
 Host:Port); fehlt diese Angabe, geht midb von einem einzelnen lokalen Server aus (`/ ::1 5555`).
-Die `*_listen_ip`-Anweisungen funktionieren weiterhin, doch neuere Versionen von Gromox bevorzugen die
-konsolidierte `gromox.cfg`-Form (z. B. `midb_listen`).
+Die älteren Direktiven `listen_ip` (exmdb_provider.cfg), `midb_listen_ip`/`midb_listen_port`
+(midb.cfg) und `event_listen_ip`/`event_listen_port` (event.cfg) sind zugunsten von
+`exmdb_listen`, `midb_listen` und `event_listen` veraltet. `event_listen_ip` allein
+öffnet keinen TCP-Port mehr: Der Event-Daemon lauscht nur auf `/run/gromox/event.sock`,
+solange `event_listen` keine TCP-Adresse nennt.
+:::
+
+:::note[Ein Event-Daemon pro Benutzergruppe]
+Der Event-Daemon wird nicht repliziert. Alle IMAP-, POP3- und midb-Daemons, die Benutzer
+bedienen, die sich einen Knoten teilen können, müssen denselben Event-Daemon verwenden,
+damit IMAP-Clients Änderungen über einen anderen Knoten sehen
+([event(8gx)](/man/event-8gx/)). In diesem Beispiel läuft er auf mail1; auf mail2 und
+mail3 kann `gromox-event` deaktiviert bleiben.
 :::
 
 :::caution
-Bitte stellen Sie sicher, dass Ihre Firewall-Konfiguration die folgenden zusätzlichen Ports freigibt: exmdb (TCP/5000), midb (5555/TCP), Timer (6666/TCP) und Event (33333/TCP).
+Bitte stellen Sie sicher, dass Ihre Firewall-Konfiguration die folgenden zusätzlichen Ports freigibt: exmdb (5000/TCP) und midb (5555/TCP) zwischen allen Knoten sowie Event (33333/TCP) zu dem Knoten, der den Event-Daemon betreibt.
 :::
 
 **Steuerung „Central Admin API“**

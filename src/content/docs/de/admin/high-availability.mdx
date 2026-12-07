@@ -11,8 +11,8 @@ import Diagram from '../../../../components/Diagram.astro';
 Dieses Handbuch beschreibt eine **Referenzarchitektur** für den Betrieb von grommunio in einem
 hochverfügbaren (HA) Aktiv/Standby-Cluster mit zwei Knoten und einem dritten Witness-Knoten.
 Der Speicher wird auf Blockebene mit **DRBD** repliziert, der Cluster wird von
-**Pacemaker/Corosync** verwaltet, und Clients erreichen den aktiven Knoten über eine **floating
-virtual IP (VIP)**. Bei einem Failover wird der gesamte Stack – Speicher, IP und Dienste –
+**Pacemaker/Corosync** verwaltet, und Clients erreichen den aktiven Knoten über eine **virtuelle
+Floating-IP (VIP)**. Bei einem Failover wird der gesamte Stack – Speicher, IP und Dienste –
 gemeinsam auf den überlebenden Knoten verlagert.
 
 :::note[Kubernetes]
@@ -24,9 +24,9 @@ bedeutet daher einige Minuten Ausfallzeit. Beachten Sie die Einschränkungen des
 auf der Seite [Kubernetes](/admin/kubernetes/).
 :::
 
-:::note [Referenzarchitektur]
+:::note[Referenzarchitektur]
 Die unten aufgeführten Hostnamen, IP-Adressen, Netzwerkschnittstellen und Domänen sind **Beispiele**.
-Ersetzen Sie sie durch Ihre eigenen Werte. DRBD, Fencing und Netzwerkspezifikationen hängen von
+Ersetzen Sie sie durch Ihre eigenen Werte. DRBD, Fencing und Netzwerkdetails hängen von
 Ihrer Hardware und Ihrer Umgebung ab – betrachten Sie Ihre Live-Installation als maßgebliche
 Quelle und passen Sie die Codeausschnitte entsprechend an.
 :::
@@ -35,9 +35,9 @@ Quelle und passen Sie die Codeausschnitte entsprechend an.
 
 - **Zwei Datenknoten** (`node1`, `node2`) replizieren ein Blockgerät untereinander
   mit DRBD. Zu jedem Zeitpunkt ist einer *primär* (aktiv), der andere *sekundär*.
-- Der aktive Knoten startet DRBD, mountet das replizierte Volume als XFS unter
-  `/grodata`, **bindet** die Dienstdatenverzeichnisse von `/grodata/*` auf
-  die Standardpfade `/var/lib/*` ein, übernimmt die **floating VIP** und startet alle
+- Der aktive Knoten stuft DRBD hoch, mountet das replizierte Volume als XFS unter
+  `/grodata`, bindet die Dienstdatenverzeichnisse von `/grodata/*` per **Bind-Mount** auf
+  die Standardpfade `/var/lib/*` ein, übernimmt die **Floating-VIP** und startet alle
   grommunio/Gromox-Dienste.
 - Ein **Witness-Knoten** (`node3`) nimmt nur an der Quorum-Abstimmung teil. Er speichert keine
   Daten und führt keine grommunio-Dienste aus.
@@ -50,10 +50,40 @@ Quelle und passen Sie die Codeausschnitte entsprechend an.
 
 | Rolle | Beispiel-Host | Zweck |
 | --- | --- | --- |
-| Datenknoten 1 | `node1` | DRBD-Peer; berechtigt, den aktiven Stack auszuführen |
-| Datenknoten 2 | `node2` | DRBD-Peer; berechtigt, den aktiven Stack auszuführen |
-| Witness / Quorum | `node3` | Nur Quorum-Abstimmung – keine Daten, keine Dienste |
-| Floating VIP | `10.0.0.10/24` | Die Dienstadresse, mit der sich Clients verbinden |
+| Datenknoten 1 | `node1` | DRBD-Peer; kann den aktiven Stack ausführen |
+| Datenknoten 2 | `node2` | DRBD-Peer; kann den aktiven Stack ausführen |
+| Witness / Quorum | `node3` | Nur Quorum-Stimme – keine Daten, keine Dienste |
+| Floating-VIP | `10.0.0.10/24` | Die Dienstadresse, mit der sich Clients verbinden |
+
+### Warum der gesamte Stack umschaltet und nicht nur die Datenbank
+
+Die Replikation von MariaDB allein macht grommunio nicht hochverfügbar. Die
+Datenbank enthält Verzeichnisdaten und Metadaten: Benutzer, Domänen,
+Homeserver-Zuordnungen und die Lookup-Maps von Postfix. Alles, womit Benutzer
+tatsächlich arbeiten, liegt an anderer Stelle:
+
+- **Postfachspeicher** sind SQLite-Datenbanken je Postfach unter
+  `/var/lib/gromox/user` und `/var/lib/gromox/domain` (`exchange.sqlite3`,
+  `midb.sqlite3` und daneben die Nachrichteninhalte), siehe
+  [gromox(7)](/man/gromox-7/).
+- Die **Gromox-Zustellwarteschlange** (`/var/lib/gromox/queue`) enthält E-Mails,
+  die Postfix bereits übergeben hat, die aber noch nicht in einen Speicher
+  geschrieben wurden.
+- Die **Redis**-Persistenz und der Zustand von grommunio-web (einschließlich der
+  Sitzungen), grommunio-dav, grommunio-antispam und der Admin-API liegen unter `/var/lib/*`.
+- Die **Konfiguration** in `/etc/gromox`, `/etc/grommunio-common`,
+  `/etc/postfix` und `/etc/nginx` wird überhaupt nicht repliziert und muss von
+  Ihnen auf beiden Datenknoten identisch gehalten werden.
+
+Ein reines Datenbank-Failover liefert daher einen Knoten, der Verzeichnisabfragen
+beantworten und E-Mails in Postfix annehmen kann, aber keine Postfächer für die
+Zustellung hat und den Benutzern keine Kontinuität für Web, IMAP oder SMTP bietet.
+Deshalb verschiebt das Referenzdesign **Daten, IP und Dienste gemeinsam** als
+einen logischen Homeserver. Die unter
+[Multi-Server-Architektur](/admin/architecture/) beschriebene Neuzuordnung von
+Homeservern ist ein ergänzender Ansatz für Installationen mit mehreren
+Homeservern; auch er funktioniert nur, wenn die Postfachdaten auf dem Zielknoten
+verfügbar sind.
 
 ## Voraussetzungen
 
@@ -63,36 +93,120 @@ Quelle und passen Sie die Codeausschnitte entsprechend an.
   beiden).
 - Eine freie IP-Adresse für die **VIP** auf der Cluster-Netzwerkschnittstelle
   (`eth0` in den Beispielen – verwenden Sie Ihren tatsächlichen Netzwerkkartennamen, z. B. `ens192`).
-- Zuverlässige Namensauflösung (`/etc/hosts` Einträge für alle Knoten), Zeitsynchronisation
+- Zuverlässige Namensauflösung (`/etc/hosts`-Einträge für alle Knoten), Zeitsynchronisation
   (chrony) und SSH-Konnektivität zwischen den Knoten.
 - Auf allen Knoten installierte Cluster-Pakete: `pacemaker`, `corosync`, eine CRM-Shell
   (`crmsh`), `drbd-utils` und `resource-agents`.
+- Das **DRBD-Kernelmodul** für den laufenden Kernel. Auf der openSUSE-basierten
+  grommunio Appliance genügt `drbd-utils` allein nicht; `drbd-kmp-default`
+  und `kernel-default-extra` liefern das Modul. Prüfen Sie dies mit `modprobe drbd`.
+- Ein **Fencing-Gerät**, das von allen Knoten erreichbar ist (BMC/IPMI, Hypervisor- oder
+  Cloud-API oder SBD mit Hardware-Watchdog) – siehe [Fencing (STONITH)](#fencing-stonith).
 
-:::caution[Installieren Sie grommunio und übergeben Sie anschließend die Steuerung an das Cluster]
+:::caution[Installieren Sie grommunio und übergeben Sie anschließend die Steuerung an den Cluster]
 Installieren Sie grommunio auf **beiden** Datenknoten, lassen Sie jedoch **Pacemaker** die Dienste starten und stoppen
 – diese dürfen nicht zusätzlich unabhängig von systemd gestartet werden. Stellen Sie die
-verwalteten Einheiten auf den für Ihr Betriebsmodell geeigneten Zustand `enabled`/`disabled` ein,
+verwalteten Units auf den für Ihr Betriebsmodell geeigneten Zustand `enabled`/`disabled` ein,
 damit sich die beiden Ebenen nicht um die Dienste streiten.
 :::
 
 ## Cluster-Stack: Corosync & Pacemaker
 
 Corosync (`/etc/corosync/corosync.conf`) definiert den Clusternamen und die drei
-Mitgliedsknoten; Pacemaker verwaltet die Ressourcen auf dieser Ebene.
+Mitgliedsknoten; Pacemaker verwaltet darauf aufbauend die Ressourcen.
 
-Für diesen Entwurf sind einige clusterweite Eigenschaften von Bedeutung:
+Für dieses Design sind einige clusterweite Eigenschaften von Bedeutung:
 
 - **Quorum** mit drei Knoten toleriert den Ausfall eines beliebigen Knotens (einschließlich des
   Witness) ohne Verlust des Quorums.
-- Der Witness wird dienstfrei gehalten, wobei **Standortbeschränkungen** gelten, die den
-  VIP, das `/grodata`-Mount und die Dienstgruppe mit `-inf` auf einer Skala von `node3` bewerten.
+- Der Witness wird mit **Location-Constraints** dienstfrei gehalten, die die
+  VIP, den `/grodata`-Mount und die Dienstgruppe auf `node3` mit `-inf` bewerten.
 
 :::danger[Fencing für die Produktion konfigurieren]
-In der Beispielkonfiguration wird der Einfachheit halber `stonith-enabled=false` gesetzt. Ein HA-Cluster in der Produktion
-**muss** über ein funktionierendes **STONITH/Fencing** verfügen; ohne dieses kann es bei einem Split-Brain-Zustand
-dazu kommen, dass DRBD auf beiden Knoten hochgefahren wird, was zu Datenverlusten führt. Konfigurieren Sie vor der Inbetriebnahme ein Fencing-Gerät
-(IPMI/iLO/iDRAC, eine PDU oder ein SBD mit Watchdog).
+In der Beispielkonfiguration wird der Kürze halber `stonith-enabled=false` gesetzt. Ein HA-Cluster in der Produktion
+**muss** über ein funktionierendes **STONITH/Fencing** verfügen; ohne dieses kann ein Split-Brain
+DRBD auf beiden Knoten hochstufen und Daten beschädigen. Konfigurieren Sie vor der Inbetriebnahme ein Fencing-Gerät
+(IPMI/iLO/iDRAC, eine PDU oder SBD mit Watchdog).
 :::
+
+### Fencing (STONITH)
+
+Pacemaker darf den Stack auf dem überlebenden Knoten erst starten, wenn es *weiß*,
+dass der andere Knoten ihn nicht mehr ausführt. Dieses Wissen liefert das Fencing:
+Es schaltet einen Knoten, der nicht mehr antwortet, aus oder setzt ihn zurück, damit
+ein lediglich isolierter Knoten (Netzwerkpartition, eingefrorener Kernel, hängender
+Speicher) nicht weiter auf sein DRBD-Volume schreiben kann, während der Peer
+hochgestuft wird. Ohne Fencing gibt es keine sichere Antwort auf die Frage „Ist der
+andere Knoten wirklich ausgefallen?“, und mögliche Folgen sind zwei DRBD-Primärknoten
+(Split-Brain), eine von zwei Hosts angekündigte VIP und auseinandergelaufene
+Postfachdatenbanken, die sich nicht zusammenführen lassen.
+
+Daraus ergeben sich zwei Verhaltensweisen:
+
+- **Fencing konfiguriert und funktionsfähig:** Bei einem harten Ausfall fenct der
+  Cluster zuerst den ausgefallenen Knoten, stuft dann DRBD hoch, mountet `/grodata`
+  und startet die Dienste auf dem überlebenden Knoten. Die Fencing-Aktion ist Teil
+  der Failover-Zeit.
+- **Fencing konfiguriert, aber nicht verfügbar** (Fencing-Gerät nicht erreichbar,
+  falsche Zugangsdaten, BMC- oder Hypervisor-API ausgefallen): Der Cluster
+  **blockiert**. Der ausgefallene Knoten bleibt `UNCLEAN`, DRBD wird nicht
+  hochgestuft, und die Dienste starten nirgends. Das ist das korrekte, sichere
+  Ergebnis: Es opfert Verfügbarkeit zugunsten der Datenintegrität. Die
+  Wiederherstellung ist ein manueller Schritt aus Ihrem Betriebshandbuch: Prüfen Sie
+  auf einem unabhängigen Weg, dass der Knoten wirklich ausgeschaltet ist, stellen Sie
+  das Fencing-Gerät wieder her, damit die ausstehende Fencing-Aktion abgeschlossen
+  werden kann, und bereinigen Sie dann die Ressourcen.
+
+Legen Sie je Datenknoten ein Fencing-Primitive an und verbieten Sie ihm, auf dem
+Knoten zu laufen, den es fenct. Fencing-Primitives dürfen auf dem Witness laufen, sie
+benötigen keine Daten. Welchen `stonith:`-Agenten Sie verwenden, hängt von der
+Plattform ab (IPMI/iLO/iDRAC oder Redfish auf Bare Metal, ein Hypervisor- oder
+Cloud-Fencing-Agent für virtuelle Maschinen oder SBD mit Hardware-Watchdog); die
+Parameter der Agenten unterscheiden sich, die Struktur nicht:
+
+```bash
+# One fencing primitive per data node; <agent> and its parameters depend on your platform
+primitive fence_node1 stonith:<agent> \
+    params pcmk_host_list=node1 <agent-specific parameters> \
+    op monitor interval=60s timeout=20s
+primitive fence_node2 stonith:<agent> \
+    params pcmk_host_list=node2 <agent-specific parameters> \
+    op monitor interval=60s timeout=20s
+
+# A node must never be responsible for fencing itself
+location fence_node1_not_on_node1 fence_node1 -inf: node1
+location fence_node2_not_on_node2 fence_node2 -inf: node2
+
+property cib-bootstrap-options: stonith-enabled=true
+```
+
+Testen Sie jedes Fencing-Gerät vor der Inbetriebnahme *aus dem Cluster heraus* (ein
+Agent, der in der Shell funktioniert, aber nicht aus Pacemaker, ist ein häufiger
+Fehler), und testen Sie erneut nach Änderungen an Firmware, Zugangsdaten oder Netzwerk.
+Betrachten Sie einen Fencing-Helfer für QEMU/libvirt oder verschachtelte
+Virtualisierung nur als Laborwerkzeug; er ist kein Fencing-Gerät für die Produktion.
+
+### Witness-Knoten
+
+Der Witness (`node3`) ist ein reguläres drittes Corosync/Pacemaker-Mitglied mit einer
+Stimme. Seine einzige Aufgabe ist es, Quorum-Entscheidungen eindeutig zu machen: Mit
+drei Stimmen darf ein beliebiger Knoten ausfallen, die verbleibenden zwei haben
+weiterhin Quorum, und ein Zwei-Knoten-Tie-Break (`two_node`) ist nicht nötig. Der
+Witness trägt kein DRBD-Gerät, kein `/grodata`, keine VIP und keinen der grommunio-Dienste.
+
+Halten Sie den Witness mit Location-Constraints mit dem Wert `-inf` für **jede**
+Daten- und Dienstressource dienstfrei: den DRBD-Klon, den `/grodata`-Mount, die
+Bind-Mount-Gruppe, die VIP und die Dienstgruppe. Wird der DRBD-Klon nicht
+ausgeschlossen, versucht Pacemaker möglicherweise, eine seiner beiden Instanzen auf
+dem Witness zu platzieren, wo die Ressource mangels Blockgerät fehlschlägt. Die
+[Beispielkonfiguration](#beispielkonfiguration) enthält alle diese Constraints.
+
+Der Witness benötigt nicht die Hardware der Datenknoten, muss aber dieselbe Zeitquelle
+und Namensauflösung verwenden und sollte auf unabhängiger Infrastruktur laufen (ein
+anderer Host oder ein anderes Rack), damit er nicht zusammen mit einem Datenknoten
+ausfällt. Der Verlust des Witness allein ist harmlos; was passiert, wenn ein
+Datenknoten ausfällt, während der Witness nicht verfügbar ist, steht unter
+[Cluster validieren](#cluster-validieren).
 
 ## Speicher: DRBD und `/grodata`
 
@@ -100,8 +214,8 @@ dazu kommen, dass DRBD auf beiden Knoten hochgefahren wird, was zu Datenverluste
 
 Eine einzelne DRBD-Ressource (`grodata`, Gerät `/dev/drbd0`) repliziert die zugrunde liegende
 Festplatte zwischen den beiden Datenknoten. Nach der anfänglichen vollständigen Synchronisierung wird DRBD
-an Pacemaker übergeben, das sie als **promotable clone** (`clone-max=2`,
-`promoted-max=1`) verwaltet, sodass jeweils genau ein Knoten als Primärknoten fungiert.
+an Pacemaker übergeben, das sie als **Promotable Clone** (`clone-max=2`,
+`promoted-max=1`) verwaltet, sodass jeweils genau ein Knoten primär ist.
 
 ```bash
 # Inspect replication state before and after any change
@@ -110,60 +224,131 @@ cat /proc/drbd
 ```
 
 :::tip[Replikationsprotokoll]
-Das Protokoll **C** (synchron) bietet die höchste Datensicherheit. Wenn Sie
+Das Protokoll **C** (synchron) bietet die stärkste Garantie für die Datensicherheit. Wenn Sie
 auf das Protokoll **B** umstellen möchten, tun Sie dies erst **nach** Abschluss der
 anfänglichen Synchronisierung, bei dokumentiertem Synchronisierungsstatus und innerhalb eines kontrollierten Wartungsfensters
-– wobei Sie zunächst `drbdadm status`, `cat /proc/drbd` sowie den Status der Pacemaker-Ressource
-zu überprüfen.
+– und prüfen Sie vorher `drbdadm status`, `cat /proc/drbd` sowie den Status der Pacemaker-Ressourcen.
 :::
 
-### Das Konzept des Einbindens und des Bind-Mounts
+### Mount und Bind-Mounts
 
-Auf dem aktiven Knoten wird `/dev/drbd0` unter `/grodata` als XFS-Volume eingebunden. Das Datenverzeichnis jedes Dienstes
-wird dann von `/grodata` über einen **Bind-Mount** auf seinen Standardpfad
-`/var/lib/*`-Pfad **bind-gemountet**, sodass die persistenten Daten bei einem Failover dem DRBD-Volume folgen.
+Auf dem aktiven Knoten wird `/dev/drbd0` als XFS unter `/grodata` eingebunden. Das Datenverzeichnis jedes Dienstes
+wird dann per **Bind-Mount** von `/grodata` auf seinen Standardpfad unter
+`/var/lib/*` eingebunden, sodass die persistenten Daten bei einem Failover dem DRBD-Volume folgen.
 
-| Quelle unter `/grodata` | Ziel der Bind-Mount-Zuordnung | Zweck |
+| Quelle unter `/grodata` | Ziel des Bind-Mounts | Zweck |
 | --- | --- | --- |
 | `/grodata/mysql` | `/var/lib/mysql` | MariaDB-Datenverzeichnis |
 | `/grodata/redis` | `/var/lib/redis` | Redis-Persistenz |
-| `/grodata/gromox` | `/var/lib/gromox` | Gromox-E-Mail-Speicher / Speicherdaten |
+| `/grodata/gromox` | `/var/lib/gromox` | Gromox-Postfachspeicher / Speicherdaten |
 | `/grodata/grommunio-web` | `/var/lib/grommunio-web` | Webdaten, Sitzungen, Index |
 | `/grodata/grommunio-antispam` | `/var/lib/grommunio-antispam` | Antispam-Daten |
 | `/grodata/grommunio-dav` | `/var/lib/grommunio-dav` | DAV-Daten |
 | `/grodata/grommunio-admin-api` | `/var/lib/grommunio-admin-api` | Admin-API-Daten |
 
-Im Cluster werden die Bind-Mounts als `Filesystem`-Primitive mit
-`fstype=none` und `options=bind` modelliert, die in einer Gruppe (`grodata_binds`) zusammengefasst sind, sodass sie
-alle dem Mount DRBD folgen.
+Im Cluster werden die Bind-Mounts als `Filesystem`-Primitives mit
+`fstype=none` und `options=bind` modelliert und in einer Gruppe (`grodata_binds`) zusammengefasst, sodass sie
+alle dem DRBD-Mount folgen.
 
-## Ressourcen zu Pacemaker
+### Vorhandene Daten nach `/grodata` verschieben
 
-### Zusammenfassung der Ressourcen
+Wurde grommunio auf den Knoten installiert (und möglicherweise genutzt), bevor der
+Cluster existierte, kopieren Sie die Dienstdaten **einmalig** aus den lokalen
+`/var/lib/*`-Verzeichnissen auf das replizierte Volume, und zwar auf dem Knoten, der
+`/grodata` gerade als DRBD-Primärknoten eingebunden hat. Der zweite Knoten erhält die
+Daten über DRBD; seine lokalen `/var/lib/*`-Verzeichnisse bleiben als leere
+Mountpunkte bestehen, die später von den Bind-Mounts überdeckt werden.
+
+Tun Sie dies in einem Wartungsfenster **ohne Schreibzugriffe auf die
+Quellverzeichnisse**: Stoppen Sie zuerst den gesamten grommunio-Stack *und* Postfix,
+damit während des Kopierens keine E-Mails nach `/var/lib/gromox/queue` zugestellt
+werden. In dieser Phase verwaltet Pacemaker DRBD und den `/grodata`-Mount, aber noch
+nicht die Bind-Mounts oder die Dienste.
+
+```bash
+systemctl stop nginx grommunio-admin-api grommunio-antispam php-fpm redis@grommunio mariadb
+systemctl stop gromox-istore gromox-http gromox-midb gromox-zcore gromox-event gromox-imap gromox-pop3 gromox-delivery-queue gromox-delivery
+systemctl stop postfix
+
+mkdir -p /grodata/mysql /grodata/redis /grodata/gromox /grodata/grommunio-web /grodata/grommunio-antispam /grodata/grommunio-dav /grodata/grommunio-admin-api
+
+rsync -aHAX /var/lib/mysql/ /grodata/mysql/
+rsync -aHAX /var/lib/redis/ /grodata/redis/
+rsync -aHAX /var/lib/gromox/ /grodata/gromox/
+rsync -aHAX /var/lib/grommunio-web/ /grodata/grommunio-web/
+rsync -aHAX /var/lib/grommunio-antispam/ /grodata/grommunio-antispam/
+rsync -aHAX /var/lib/grommunio-dav/ /grodata/grommunio-dav/
+rsync -aHAX /var/lib/grommunio-admin-api/ /grodata/grommunio-admin-api/
+```
+
+`rsync -aHAX` erhält Eigentümer, Berechtigungen, Hardlinks, ACLs und erweiterte
+Attribute, sodass jedes Zielverzeichnis denselben Eigentümer und Modus wie seine
+Quelle erhält. Prüfen Sie dies je Verzeichnis, statt nachträglich pauschale
+`chown -R`-Korrekturen anzuwenden:
+
+```bash
+stat -c '%U:%G %a %n' /var/lib/mysql /grodata/mysql
+stat -c '%U:%G %a %n' /var/lib/gromox /grodata/gromox
+```
+
+Erwartetes Ergebnis auf einer grommunio Appliance (Quelle und Kopie müssen
+übereinstimmen; weicht Ihr System ab, ist es die Referenz):
+
+| Verzeichnis unter `/grodata` | Eigentümer | Modus |
+| --- | --- | --- |
+| `mysql` | `mysql:mysql` | `700` |
+| `redis` | `redis:redis` | `750` |
+| `gromox` | `gromox:gromox` | `770` |
+| `grommunio-web` | `groweb:groweb` | `770` |
+| `grommunio-antispam` | `groas:grommunio` | `750` |
+| `grommunio-dav` | `root:grodav` | `770` |
+| `grommunio-admin-api` | `grommunio:grommunio` | `750` |
+
+:::note[Weitere Komponenten]
+Die sieben Verzeichnisse decken den Kern-Stack für E-Mail und Groupware ab. Laufen
+auch grommunio Archive, Chat, Files oder Office auf den Clusterknoten, benötigt deren
+Zustand unter `/var/lib/grommunio-archive`, `/var/lib/grommunio-chat`,
+`/var/lib/grommunio-files` und `/var/lib/grommunio-office` (sowie alle von ihnen
+genutzten Datenbanken oder Objektspeicher) dieselbe Behandlung: einen Bind-Mount von
+`/grodata` und eine `systemd:`-Ressource in der Dienstgruppe, oder ein eigenes
+HA-Design für diese Komponente.
+:::
+
+Konfigurieren Sie anschließend die Bind-Mounts und die Dienstgruppe in Pacemaker und
+lassen Sie den Cluster die Dienste starten; starten Sie sie nicht mit `systemctl`. Der
+ursprüngliche Inhalt von `/var/lib/*` bleibt auf der lokalen Festplatte unter den
+Bind-Mounts erhalten und ist verdeckt, solange der Cluster aktiv ist. Entfernen Sie
+diese veralteten Kopien, sobald der Cluster validiert ist, damit ein versehentlich
+außerhalb des Clusters gestarteter Dienst sichtbar fehlschlägt, statt mit veralteten
+Daten zu arbeiten.
+
+## Pacemaker-Ressourcen
+
+### Übersicht der Ressourcen
 
 | Ressource | Agent | Rolle |
 | --- | --- | --- |
-| `groCluster` | `ocf:heartbeat:IPaddr2` | Der „floating VIP“ |
-| `ms_grodata` | `ocf:linbit:drbd` (erweiterbar) | DRBD primär/sekundär |
-| `grodata_mount` | `ocf:heartbeat:Filesystem` | XFS-Einbindung von `/dev/drbd0` unter `/grodata` |
+| `groCluster` | `ocf:heartbeat:IPaddr2` | Die Floating-VIP |
+| `ms_grodata` | `ocf:linbit:drbd` (promotable) | DRBD primär/sekundär |
+| `grodata_mount` | `ocf:heartbeat:Filesystem` | XFS-Mount von `/dev/drbd0` unter `/grodata` |
 | `grodata_binds` | Gruppe von `Filesystem` (Bind) | Die sieben Bind-Mounts |
 | `grommunio_svc` | Gruppe von `systemd:*` | Der geordnete grommunio/Gromox-Dienststapel |
 
-### Reihenfolge des Dienststarts (`grommunio_svc`)
+### Startreihenfolge der Dienste (`grommunio_svc`)
 
-Die Servicegruppe wird (und wird im umgekehrten Reihenfolge beendet) in einer festgelegten Reihenfolge gestartet, sodass
-die Abhängigkeiten zuerst aufgerufen werden:
+Die Dienstgruppe startet (und stoppt in umgekehrter Reihenfolge) in einer festen
+Reihenfolge, sodass Abhängigkeiten zuerst verfügbar sind:
 
-| # | Ressource | Einheit |
+| # | Ressource | Unit |
 | --- | --- | --- |
 | 1 | `mariadb` | `systemd:mariadb` |
 | 2 | `redis-grommunio` | `systemd:redis@grommunio.service` |
 | 3 | `php-fpm` | `systemd:php-fpm` |
-| 4 | `gromox-http` | `systemd:gromox-http` |
-| 5 | `gromox-midb` | `systemd:gromox-midb` |
-| 6 | `gromox-zcore` | `systemd:gromox-zcore` |
-| 7 | `gromox-event` | `systemd:gromox-event` |
-| 8 | `gromox-timer` | `systemd:gromox-timer` |
+| 4 | `gromox-istore` | `systemd:gromox-istore` |
+| 5 | `gromox-http` | `systemd:gromox-http` |
+| 6 | `gromox-midb` | `systemd:gromox-midb` |
+| 7 | `gromox-zcore` | `systemd:gromox-zcore` |
+| 8 | `gromox-event` | `systemd:gromox-event` |
 | 9 | `gromox-imap` | `systemd:gromox-imap` |
 | 10 | `gromox-pop3` | `systemd:gromox-pop3` |
 | 11 | `gromox-delivery-queue` | `systemd:gromox-delivery-queue` |
@@ -172,29 +357,127 @@ die Abhängigkeiten zuerst aufgerufen werden:
 | 14 | `grommunio-admin-api` | `systemd:grommunio-admin-api` |
 | 15 | `nginx` | `systemd:nginx` |
 
-### Bestellung und Colocation
+`gromox-istore` betreibt den Information Store (exmdb_provider) in einem
+eigenen Prozess; das ist die Voreinstellung von Gromox (`istore_standalone=3`
+in `gromox.cfg`, siehe [istore(8gx)](/man/istore-8gx/)). Der Dienst startet vor
+`gromox-http`, `gromox-midb` und `gromox-zcore`, die alle über ihn auf die
+Postfächer zugreifen. Setzt eine Installation ausdrücklich
+`istore_standalone=0`, läuft der Information Store stattdessen in
+`gromox-http`, und `/usr/libexec/gromox/istore` beendet sich direkt nach dem
+Start: Lassen Sie `gromox-istore` in diesem Fall aus der Gruppe weg, sonst
+wertet Pacemaker das Beenden als fehlgeschlagene Ressource.
 
-Die Einschränkungen erzwingen eine logische Abfolge — **DRBD hochfahren → `/grodata` einbinden →
-die Bind-Mounts bereitstellen → den VIP aktivieren → die Dienste starten** — und sorgen dafür, dass
-alles auf dem primären DRBD-Knoten untergebracht bleibt:
+### Reihenfolge und Colocation
 
-| Einschränkung | Auswirkung |
+Die Constraints erzwingen eine logische Kette – **DRBD hochstufen → `/grodata` einbinden →
+Bind-Mounts bereitstellen → VIP aktivieren → Dienste starten** – und halten
+alles auf dem DRBD-Primärknoten zusammen:
+
+| Constraint | Wirkung |
 | --- | --- |
-| `drbd_before_grodata` | `ms_grodata` muss vor dem Start von `grodata_mount` bereitgestellt werden |
+| `drbd_before_grodata` | `ms_grodata` muss hochgestuft sein, bevor `grodata_mount` startet |
 | `grodata_before_binds` | `/grodata` wird vor den Bind-Mounts eingebunden |
-| `binds_before_grommunio_svc` | Bind-Mounts starten vor den Diensten |
+| `binds_before_grommunio_svc` | Die Bind-Mounts starten vor den Diensten |
 | `grodata_before_ip` / `ip_before_grommunio_svc` | Die VIP ist an den `/grodata`-Stack gebunden und startet vor `grommunio_svc` |
-| `grodata_on_drbd` (Colocation) | `/grodata` läuft auf dem zum DRBD beförderten Knoten |
-| `grommunio_svc_on_*` (Colocation) | Dienste laufen zusammen mit dem VIP, `/grodata` und den Bind-Mounts |
-| `no_*_on_witness` (Standort, `-inf`) | Der VIP, die Mounts und die Dienste sind vom Witness ausgeschlossen |
+| `grodata_on_drbd` (Colocation) | `/grodata` läuft auf dem DRBD-hochgestuften Knoten |
+| `grommunio_svc_on_*` (Colocation) | Die Dienste laufen zusammen mit der VIP, `/grodata` und den Bind-Mounts |
+| `no_*_on_witness` (Location, `-inf`) | DRBD-Klon, VIP, Mount, Bind-Mounts und Dienste sind vom Witness ausgeschlossen |
 
-Die vollständige Konfiguration finden Sie im [Beispiel unten](#example-configuration).
+Die vollständige Konfiguration finden Sie im [Beispiel unten](#beispielkonfiguration).
+
+## Logischer Homeserver
+
+Clients, Postfix und die Gromox-Komponenten selbst müssen **einen** Homeserver
+sehen, unabhängig davon, welcher physische Knoten den Stack ausführt. Die physischen
+Knoten (`node1`, `node2`) sind nur Träger; der logische Homeserver ist der Name, der in
+die VIP aufgelöst wird (in diesem Handbuch `grommunio.example.com`). Drei Dinge müssen
+mit diesem Namen übereinstimmen.
+
+### `host_id` auf beiden Datenknoten
+
+Gromox-Daemons bestimmen das System, auf dem sie laufen, über die Direktive
+`host_id`. Sie ist standardmäßig der Hostname des Systems, der sich zwischen den
+beiden Knoten unterscheidet. [exmdb_provider(4gx)](/man/exmdb_provider-4gx/)
+vergleicht `host_id` mit `servers.hostname` (dem für jeden Benutzer und jede Domäne
+hinterlegten Homeserver), um zu entscheiden, welche Speicher es bedient; der Wert
+erscheint außerdem im HTTP-Header `Server`, in SMTP-`HELO`/`EHLO`-Zeilen, in
+IMAP/POP3-Begrüßungen und in DSN-Texten. Setzen Sie ihn auf beiden Knoten auf
+denselben logischen Namen:
+
+```ini title="/etc/gromox/gromox.cfg"
+host_id=grommunio.example.com
+```
+
+`host_id` ist eine Direktive je Daemon. exmdb_provider wertet den Wert des
+Prozesses aus, in den es geladen ist: Mit der Voreinstellung `istore_standalone=3`
+ist das `gromox-istore`, das `host_id` aus `gromox.cfg` liest (siehe
+[istore(8gx)](/man/istore-8gx/)). Auf Installationen mit `istore_standalone=0`
+läuft exmdb_provider in `gromox-http`, und es gilt stattdessen der Wert in
+`http.cfg`. Dieselbe Direktive gibt es auch in `delivery.cfg`, `smtp.cfg` (gelesen
+von `gromox-delivery-queue`), `imap.cfg`, `pop3.cfg` und `zcore.cfg` (siehe
+[http(8gx)](/man/http-8gx/), [delivery(8gx)](/man/delivery-8gx/),
+[delivery-queue(8gx)](/man/delivery-queue-8gx/), [imap(8gx)](/man/imap-8gx/),
+[pop3(8gx)](/man/pop3-8gx/) und [zcore(8gx)](/man/zcore-8gx/)); diese Daemons
+verwenden sie für Protokollbegrüßungen, `HELO`-Zeilen, DSN-Texte und, im Fall von
+imap, für die Namen seiner midb-Cachedateien. Wo immer Sie sie setzen, verwenden Sie
+auf beiden Knoten denselben Wert. Eine Abweichung zwischen `host_id` und dem in der
+Datenbank hinterlegten Homeserver zeigt sich nach einem Failover als
+EXMDB-Verbindungs- oder Zugriffsfehler.
+
+### exmdb unter der logischen Adresse erreichbar
+
+Standardmäßig lauscht exmdb_provider nur auf `[::1]:5000`. Mit einem logischen
+Hostnamen, der in die VIP aufgelöst wird, verbinden sich die exmdb-Clients (zcore,
+imap und die Kommandozeilenwerkzeuge) mit der VIP-Adresse; der Dienst muss daher auf
+allen Adressen lauschen und Verbindungen von der VIP und von beiden Knotenadressen
+annehmen. Gromox verwendet ausschließlich IPv6-Sockets; schreiben Sie IPv4-Adressen in
+der nach RFC 4291 abgebildeten Form, wie in [gromox(7)](/man/gromox-7/) unter
+„Host addresses“ gefordert:
+
+```ini title="/etc/gromox/gromox.cfg"
+exmdb_listen=[::]:5000
+```
+
+```ini title="/etc/gromox/exmdb_provider.cfg"
+exmdb_hosts_allow=::1 ::ffff:10.0.0.10 ::ffff:10.0.0.11 ::ffff:10.0.0.12
+```
+
+`exmdb_listen` ersetzt die veralteten Direktiven `listen_ip` und
+`exmdb_listen_port` aus `exmdb_provider.cfg` (siehe
+[exmdb_provider(4gx)](/man/exmdb_provider-4gx/)); die alten funktionieren weiterhin,
+protokollieren aber einen Hinweis, und `exmdb_listen` hat Vorrang, wenn beide gesetzt
+sind. `exmdb_hosts_allow` akzeptiert nur einzelne Adressen, keine Netze und keine
+CIDR-Notation. Da `exmdb_listen=[::]:5000` den exmdb-Port über Loopback hinaus
+öffnet, beschränken Sie diesen Port in der Host-Firewall auf das Clusternetz.
+
+### Ein Servereintrag, ein Name
+
+Hat die Installation einen Eintrag in der grommunio-Tabelle *Servers* (erforderlich
+für Multi-Server-Setups und eine übliche Vorbereitung darauf), muss der Hostname des
+Servers der **logische** Name sein, niemals ein Knotenname, und Benutzer und Domänen
+müssen ihm zugeordnet sein. Prüfen Sie zuerst, was registriert ist; legen Sie den
+Eintrag nur an, wenn er fehlt, oder korrigieren Sie einen vorhandenen mit
+`grommunio-admin server modify`:
+
+```bash
+grommunio-admin server list
+grommunio-admin server create -H grommunio.example.com -e grommunio.example.com
+grommunio-admin server show grommunio.example.com
+grommunio-admin domain show example.com
+grommunio-admin user show alice@example.com
+```
+
+Die Felder sind unter [grommunio-admin server](/cli/grommunio-admin/server/)
+beschrieben. Prüfen Sie die Identität vom aktiven Knoten aus: `getent hosts
+grommunio.example.com` muss die VIP liefern, `crm status` muss den Stack auf dem
+aktuellen Knoten zeigen, und `findmnt /grodata /var/lib/mysql /var/lib/gromox` muss
+das replizierte Volume und seine Bind-Mounts zeigen.
 
 ## Postfix (MTA)
 
-In diesem Zusammenhang läuft **Postfix unter systemd und ist *keine* Cluster-Ressource**
-— es wird auf jedem Knoten separat konfiguriert. Postfix lässt sich über
-MySQL-Lookup-Maps und einen Milter in grommunio integrieren:
+In dieser Referenz läuft **Postfix unter systemd und ist *keine* Cluster-Ressource**
+– es wird auf jedem Knoten separat konfiguriert. Postfix ist über
+MySQL-Lookup-Maps und einen Milter in grommunio eingebunden:
 
 | Parameter | Beispielwert / Pfad |
 | --- | --- |
@@ -204,19 +487,93 @@ MySQL-Lookup-Maps und einen Milter in grommunio integrieren:
 | `virtual_alias_maps` | `mysql:/etc/postfix/grommunio-virtual-mailbox-alias-maps.cf` |
 | `recipient_bcc_maps` | `mysql:/etc/postfix/grommunio-bcc-forwards.cf` |
 | `virtual_transport` | `smtp:[::1]:24` |
-| `smtpd_milters` | `inet:localhost:11332` (wenn grommunio-Antispam aktiv ist) |
+| `smtpd_milters` | `inet:localhost:11332` (wenn grommunio-antispam aktiv ist) |
 
-Sie können Postfix auf eine der drei unterstützten Arten ausführen; wählen Sie die für Ihr Betriebsmodell
-geeignete aus:
+Sie können Postfix auf eine von drei unterstützten Arten betreiben; wählen Sie die für Ihr Betriebsmodell
+geeignete:
 
 - **Nur systemd auf jedem Knoten** (wie oben). Ein Standby-Knoten kann weiterhin lokale
-  System-E-Mails versenden, auch wenn er keine aktive Postfix-Rolle innehat.
-- **Als Pacemaker-Ressource**, die der HA-Gruppe hinzugefügt wurde, sodass sie zusammen mit dem
-  Rest des Stacks ein Fallback durchführt.
+  System-E-Mails versenden, auch wenn er keine aktive Postfix-Rolle hat.
+- **Als Pacemaker-Ressource** in der HA-Gruppe, sodass Postfix zusammen mit dem
+  Rest des Stacks umschaltet.
 - **Als Klon**, der gleichzeitig auf beiden Knoten läuft.
 
-Nach jeder Änderung sollten Sie die Dokumentation mit `postconf -n` vom Live-
-Host abgleichen.
+Gleichen Sie die Dokumentation nach jeder Änderung mit `postconf -n` vom Live-Host ab.
+
+## Verhalten beim Failover
+
+Was Benutzer und Absender während eines Failovers erleben, folgt aus dem Design:
+Alles wechselt als Einheit und die Adresse bleibt gleich, aber für die Dauer der
+Umschaltung antwortet nichts auf der VIP, und jede offene TCP-Verbindung wird
+getrennt.
+
+### E-Mail-Fluss (Postfix und die Gromox-Zustellwarteschlange)
+
+Eingehende E-Mails durchlaufen zwei Warteschlangen. Postfix nimmt eine Nachricht aus
+dem Netz an und übergibt sie auf Port 24 an `gromox-delivery-queue`
+(`virtual_transport = smtp:[::1]:24`), das sie unter `/var/lib/gromox/queue`
+zwischenspeichert, bis `gromox-delivery` sie in den Postfachspeicher schreibt. Bei
+einem harten Ausfall des aktiven Knotens gilt:
+
+- Nachrichten, die **bereits an die Gromox-Warteschlange übergeben** wurden, liegen auf
+  dem replizierten Volume (`/grodata/gromox/queue`) und werden von `gromox-delivery`
+  auf dem neuen aktiven Knoten verarbeitet, sobald die Dienstgruppe läuft. Es muss
+  nichts erneut eingespeist werden.
+- Nachrichten, die **noch in der Postfix-Warteschlange des ausgefallenen Knotens**
+  liegen, werden im Modell „Postfix nur unter systemd“ nicht repliziert, da
+  `/var/spool/postfix` lokal ist. Sie werden zugestellt, wenn dieser Knoten
+  zurückkehrt und der Stack wieder auf ihm läuft, oder nachdem Sie sie manuell
+  verschoben haben. Ist das nicht akzeptabel, betreiben Sie Postfix als
+  Cluster-Ressource mit seinem Spool auf dem replizierten Volume (siehe
+  [Postfix (MTA)](#postfix-mta)).
+- Nachrichten **in Übertragung** (SMTP-Sitzung vor dem abschließenden `250`
+  unterbrochen) gehen aus Sicht des Absenders nicht verloren: Der sendende MTA oder
+  Client hat keine Bestätigung erhalten und versucht es erneut.
+
+Da Postfix auf jedem Knoten unter systemd läuft, lauscht es auf dem neuen aktiven
+Knoten in der Regel *vor* `gromox-delivery-queue`. In diesem Zeitfenster nimmt Postfix
+E-Mails an, kann sie aber nicht an Port 24 zustellen; die Nachrichten bleiben
+zurückgestellt in der Postfix-Warteschlange und werden zugestellt, sobald die
+Zustellwarteschlange bereit ist. Das ist eine verzögerte Zustellung, kein Verlust,
+bedeutet aber, dass ein offener SMTP-Port nicht dasselbe ist wie Zustellbereitschaft.
+Überwachen Sie die Postfix-Warteschlange (`mailq`), Port 24 und die Unit
+`gromox-delivery-queue` getrennt. Nach einem Failover muss sich `mailq` von selbst
+leeren; bleiben Einträge zurückgestellt, finden Sie unter
+[Mail requeueing](/admin/operations/) die Gromox-Seite der Warteschlange.
+
+### Clients
+
+| Client | Verhalten beim Failover | Was Sie den Benutzern sagen |
+| --- | --- | --- |
+| grommunio Web | Die HTTPS-Verbindung bricht ab; ein Neuladen der Seite führt zur Anmeldeseite. Eine transparente Fortsetzung einer bestehenden Sitzung ist nicht garantiert. | Erneut anmelden. |
+| IMAPS (Outlook, Thunderbird, mobile E-Mail-Apps) | Die Verbindung wird getrennt; Clients verbinden sich automatisch erneut mit demselben Namen und derselben Adresse und synchronisieren ihre Ordner neu. | Nichts, es sei denn, der Client zeigt einen vorübergehenden Verbindungsfehler. |
+| SMTP-Einlieferung (Port 587) | Eine Nachricht, die gesendet wird, während die VIP nicht verfügbar ist, scheitert mit einem temporären Fehler; E-Mail-Clients versuchen es erneut oder bitten den Benutzer darum. | Erneut senden, wenn der Client einen Fehler meldet. |
+| Admin-UI und -API, DAV, ActiveSync | Gleiche Adresse; neue Verbindungen gelingen, sobald die Dienstgruppe läuft. | Den Vorgang wiederholen. |
+
+### Load Balancer vor der VIP
+
+Ein Load Balancer (HAProxy, nginx, eine Hardware-Appliance) ist eine optionale
+Schicht vor dem Cluster, kein Ersatz dafür:
+
+- Er **ergänzt** TLS-Offloading bzw. Terminierung am Rand, Routing auf Schicht 7
+  (zum Beispiel getrennte Hostnamen für Web und ActiveSync) und eine
+  zustandsgeprüfte Verteilung auf mehrere **unabhängige Homeserver** in einer
+  Multi-Server-Installation; siehe [Proxy-Funktionen](/admin/architecture/).
+- Er repliziert **keine** Daten, stellt weder Quorum noch Fencing bereit und
+  verkürzt die Failover-Kette von Pacemaker nicht. Bei einem Aktiv/Standby-Paar gibt
+  es zu jedem Zeitpunkt genau einen aktiven Endpunkt; der Balancer kann nur an die
+  VIP (oder den Knoten, der gerade eine Zustandsprüfung beantwortet) weiterleiten,
+  sodass die Umschaltzeit weiterhin vom Cluster bestimmt wird.
+- Seine Zustandsprüfungen müssen die **gesamte Kette** testen, nicht nur einen
+  offenen TCP-Port. Eine HTTPS-Anfrage an `/web/` und eine IMAPS-Verbindung zur VIP
+  sind aussagekräftig; eine reine TCP-Prüfung auf Port 25 ist es nicht, da Postfix
+  laufen kann, während die Gromox-Zustellwarteschlange es nicht tut (siehe oben).
+- Der Balancer selbst muss redundant sein (VRRP oder gleichwertig), sonst wird er
+  zum neuen Single Point of Failure.
+
+Stellen Sie sicher, dass Balancer und Cluster ein Layer-2-Segment teilen oder eine
+getestete Route zur VIP haben, und testen Sie das Failover **Ende-zu-Ende über den
+Balancer**, nicht nur gegen die VIP.
 
 ## Betriebshandbuch
 
@@ -268,14 +625,27 @@ crm node online  node2     # keep the secondary ready for failover
 
 ### Geplantes Failover
 
-1. Überprüfen Sie den Zustand des Clusters: `crm_mon -1` – Quorum vorhanden, keine ausgefallenen Ressourcen.
+1. Überprüfen Sie den Zustand des Clusters: `crm_mon -1` – Quorum vorhanden, keine fehlgeschlagenen Ressourcen.
 2. Stellen Sie sicher, dass der Zielknoten online ist und sich nicht im Standby-Modus befindet (`crm node online node2`).
 3. Überprüfen Sie den Synchronisierungsstatus von DRBD: `drbdadm status` und `cat /proc/drbd`.
-4. Den aktiven Knoten in den Standby-Modus versetzen oder die Ressourcen
-   kontrolliert auf den Zielknoten verschieben.
-5. Auf dem Zielknoten bestätigen: DRBD hochgestuft, `/grodata` eingebunden, Bind-Mounts
+4. Versetzen Sie den aktiven Knoten in den Standby-Modus, oder verschieben Sie die
+   Ressourcen kontrolliert auf den Zielknoten.
+5. Bestätigen Sie auf dem Zielknoten: DRBD hochgestuft, `/grodata` eingebunden, Bind-Mounts
    aktiv, VIP aktiv, Dienste gestartet.
-6. Überprüfen Sie die Anwendungsseite: Web-Anmeldung, Admin API, IMAP/SMTP, E-Mail-Warteschlange.
+6. Prüfen Sie die Anwendungsseite: Web-Anmeldung, Admin-API, IMAP/SMTP, E-Mail-Warteschlange.
+
+```bash
+# Move the whole stack: the mount, the bind-mounts, the VIP and the DRBD
+# promotion follow the service group through the colocation constraints
+crm resource move grommunio_svc node2
+crm status
+drbdadm status
+findmnt /grodata
+ip a | grep 10.0.0.10
+
+# 'move' pins the resource with a location constraint; remove it afterwards
+crm resource clear grommunio_svc
+```
 
 ### Postfix-Vorgänge
 
@@ -288,6 +658,96 @@ postqueue -f
 postsuper -d ALL        # flush the queue — only with operational sign-off
 ```
 
+## Cluster validieren
+
+Führen Sie diese Szenarien vor der Inbetriebnahme und nach jeder Änderung an der
+Clusterkonfiguration, an DRBD, am Fencing oder am Netzwerk aus. Gehen Sie jedes Mal
+gleich vor: Halten Sie den Ausgangszustand fest, lösen Sie genau einen Fehler aus,
+vergleichen Sie das beobachtete mit dem erwarteten Verhalten, testen Sie dann die
+Anwendungen über die VIP und prüfen Sie die Datenintegrität. Verwenden Sie ein
+eigenes Testpostfach; testen Sie niemals mit Produktivbenutzern.
+
+### Grundprüfungen
+
+Vor und nach jedem Szenario, von einem Rechner außerhalb des Clusters:
+
+```bash
+curl -kI https://grommunio.example.com/web/
+openssl s_client -connect grommunio.example.com:993 -quiet
+openssl s_client -connect grommunio.example.com:587 -starttls smtp -quiet
+```
+
+Erwartetes Ergebnis: eine HTTP-Antwort der Web-Anmeldeseite sowie die Begrüßungen
+der IMAP- und SMTP-Dienste, jeweils über die VIP. Auf dem aktiven Knoten:
+
+```bash
+crm status
+drbdadm status
+findmnt /grodata /var/lib/mysql /var/lib/redis /var/lib/gromox /var/lib/grommunio-web /var/lib/grommunio-antispam /var/lib/grommunio-dav /var/lib/grommunio-admin-api
+ip a | grep 10.0.0.10
+mailq
+```
+
+Ein korrekter Ausgangszustand zeigt: Quorum vorhanden, alle Ressourcen auf einem
+Datenknoten gestartet, DRBD `Primary`/`Secondary` mit beiden Seiten `UpToDate`, alle
+acht Mounts vorhanden, die VIP auf dem aktiven Knoten und eine leere
+E-Mail-Warteschlange. Senden Sie eine Testnachricht an das Testpostfach und
+bestätigen Sie ihren Eingang, bevor Sie einen Fehler auslösen.
+
+### Szenarien und erwartete Ergebnisse
+
+| Szenario | Auslösung | Erwartetes Ergebnis |
+| --- | --- | --- |
+| **Geplante Verschiebung** | `crm resource move grommunio_svc node2`, danach `crm resource clear grommunio_svc` | Die Dienste stoppen auf `node1` in umgekehrter Reihenfolge; DRBD wird auf `node2` hochgestuft; `/grodata`, die Bind-Mounts und die VIP wechseln; die Dienste starten. Web-Anmeldung, IMAPS und SMTP funktionieren über die VIP, und die Warteschlange leert sich. `crm status` zeigt keine fehlgeschlagenen Aktionen. |
+| **Harter Ausfall des aktiven Knotens** | Schalten Sie den aktiven Knoten über einen unabhängigen Weg aus (Hypervisor oder BMC). Verwenden Sie nicht `poweroff`: Das ist ein sauberes Herunterfahren und testet nicht die Wiederherstellung. | Der Knoten wird gefenct, danach stuft der überlebende Knoten DRBD hoch und startet den Stack. `crm status` zeigt den Knoten als `OFFLINE` und alle Ressourcen auf dem überlebenden Knoten; `drbdadm status` zeigt den überlebenden Knoten als `Primary` mit getrenntem Peer. `mailq` kann kurzzeitig zurückgestellte Einträge zeigen. |
+| **Netzwerkpartition** | Trennen Sie die Clusterverbindung des aktiven Knotens (Switch-Port, VM-Netzwerkkarte oder eine Firewall-Regel für den Corosync-Verkehr). | Die Partition mit Quorum (überlebender Knoten plus Witness) fenct den isolierten Knoten und übernimmt. Der isolierte Knoten verliert das Quorum und stoppt seine Ressourcen oder wird ausgeschaltet. Zu keinem Zeitpunkt zeigen beide Knoten DRBD `Primary`, und das DRBD-Protokoll enthält keine Split-Brain-Meldung. |
+| **Fencing nicht verfügbar** | Machen Sie das Fencing-Gerät unerreichbar (Adresse sperren oder BMC-/Hypervisor-API stoppen) und lassen Sie dann den aktiven Knoten hart ausfallen. | Der Cluster stuft auf dem überlebenden Knoten **nicht** hoch. Der ausgefallene Knoten bleibt `UNCLEAN` mit ausstehendem Fencing, DRBD bleibt `Secondary`, und die Dienste sind überall gestoppt. Der Dienst ist nicht verfügbar, aber keine Daten sind gefährdet. Stellen Sie das Fencing wieder her, damit das Failover abgeschlossen werden kann, dann `crm resource cleanup`. |
+| **Alter Primärknoten kehrt zurück** | Schalten Sie den ausgefallenen Knoten nach einem der obigen Szenarien wieder ein. | Der Knoten tritt wieder bei; DRBD startet auf ihm als `Secondary` und synchronisiert sich **vom** aktuellen Primärknoten, bis beide Seiten `UpToDate` sind. Die Ressourcen bleiben, wo sie sind: Der zurückkehrende Knoten übernimmt nichts und überschreibt die aktive Seite nicht. |
+| **Ausfall des Witness** | Schalten Sie `node3` aus. | Das Quorum bleibt erhalten (2 von 3 Stimmen); nichts wird verschoben, und der Stack läuft weiter. `corosync-quorumtool -s` auf einem Datenknoten meldet „quorate“. |
+| **Ausfall des Witness, danach des aktiven Knotens** | Lassen Sie bei weiterhin ausgeschaltetem `node3` den aktiven Datenknoten hart ausfallen. | Der verbleibende Knoten hat 1 von 3 Stimmen, kein Quorum und **darf nicht** hochstufen. Der Dienst ist ausgefallen, bis der Witness oder der ausgefallene Knoten zurückkehrt; ein zweiter gleichzeitiger Ausfall übersteigt, was ein Cluster mit drei Knoten toleriert. `corosync-quorumtool -s` meldet „not quorate“, und `crm status` zeigt die Ressourcen gestoppt. Bringen Sie zur Wiederherstellung einen zweiten Knoten zurück und folgen Sie dann dem Betriebshandbuch. |
+
+Stuft der überlebende Knoten DRBD hoch, obwohl das Fencing nicht verfügbar ist, ist
+das Fencing nicht wirksam (`stonith-enabled=false`, oder die Fencing-Ressource wird
+tatsächlich nicht verwendet). Beheben Sie dies vor der Inbetriebnahme.
+`crm resource move` fügt einen Location-Constraint hinzu, der den Zielknoten
+bevorzugt, und `crm resource clear` entfernt ihn; vergessen Sie das `clear` nicht,
+sonst beeinflusst der Constraint jede spätere Platzierungsentscheidung.
+
+### Fehlerbehebung
+
+| Symptom | Wahrscheinliche Ursache | Prüfung / Abhilfe |
+| --- | --- | --- |
+| DRBD-Ressource startet nicht; `modprobe drbd` schlägt fehl | DRBD-Kernelmodul für den laufenden Kernel nicht installiert | Installieren Sie das Modulpaket für Ihren Kernel (auf der Appliance `drbd-kmp-default` und `kernel-default-extra`), dann `crm resource cleanup`. |
+| EXMDB-Verbindungs- oder Zugriffsfehler nach einem Failover; Postfächer „nicht gefunden“ | `host_id` weicht von `servers.hostname` ab, exmdb lauscht nur auf `[::1]:5000`, oder in `exmdb_hosts_allow` fehlt eine Knotenadresse | Gleichen Sie `host_id`, `exmdb_listen` und `exmdb_hosts_allow` auf beiden Knoten ab, wie unter [Logischer Homeserver](#logischer-homeserver) beschrieben; starten Sie `gromox-istore` mit `crm resource restart` neu. |
+| Nach einem Knotenabsturz schaltet nichts um; der Knoten zeigt `UNCLEAN` | Fencing nicht verfügbar oder falsch konfiguriert | Prüfen Sie das Fencing-Gerät und seine Zugangsdaten; prüfen Sie auf einem unabhängigen Weg, dass der Knoten aus ist; stellen Sie das Fencing wieder her; dann `crm resource cleanup`. |
+| Postfix nimmt E-Mails an, aber nichts kommt an; `mailq` zeigt Zurückstellungen an `[::1]:24` | `gromox-delivery-queue` läuft auf diesem Knoten (noch) nicht | Prüfen Sie `crm status`; die Warteschlange leert sich beim nächsten Versuch, sobald Port 24 verfügbar ist, oder führen Sie `postqueue -f` aus. Hält Postfix auf einem Standby-Knoten E-Mails zurück, läuft der Stack dort nicht. |
+| Ressourcen verlassen einen Knoten nicht oder kehren nach einer Verschiebung unerwartet zurück | Übrig gebliebener Constraint von `crm resource move` | `crm resource clear` auf die verschobene Ressource; suchen Sie in `crm configure show` nach `cli-`-Constraints. |
+| Eine Instanz des DRBD-Klons schlägt auf dem Witness fehl | Fehlender Location-Constraint für den DRBD-Klon | Fügen Sie einen Location-Constraint `-inf` für `ms_grodata` auf `node3` hinzu (siehe Beispielkonfiguration). |
+
+### Beobachtete Failover-Zeiten
+
+Die Umschaltung ist eine Kette: Fencing (bei einem harten Ausfall), DRBD-Hochstufung,
+der Mount, sieben Bind-Mounts, die VIP und fünfzehn `systemd`-Units, die der Reihe
+nach gestartet werden. Ihre Dauer hängt von Ihrer Hardware ab, vom DRBD-Zustand (eine
+Hochstufung wartet auf ein konsistentes Volume), von den `start`-Timeouts der
+Dienst-Primitives und von den Monitor-Werten `interval` und `timeout`, die bestimmen,
+wie schnell ein Ausfall bemerkt wird. Es gibt keinen Herstellerwert; messen Sie sie in
+**Ihrem** Cluster und wiederholen Sie den Test des harten Ausfalls mehrmals, bevor Sie
+ein Recovery Time Objective nennen.
+
+Nur zur Orientierung: Die folgenden Werte wurden im Labor eines Partners mit drei
+Knoten beobachtet, das nach dem Design auf dieser Seite aufgebaut wurde (die
+Quellenangaben stehen im [Impressum](/legal/)). Es sind Labormessungen, keine
+Dimensionierungsdaten und keine Garantie:
+
+| Szenario | Beobachtet in einem Labor mit drei Knoten |
+| --- | --- |
+| Geplante Verschiebung, bis die E-Mail-Zustellung wieder funktioniert | 5 Messungen: 6,2 s bis 7,4 s, Median 7,1 s |
+| Harter Ausfall des aktiven Knotens, bis die Dienste wieder antworten | 1 Messung: etwa 26 s |
+| Harter Ausfall des aktiven Knotens, bis die E-Mail-Zustellung wieder funktioniert | 1 Messung: etwa 33 s (erneuter Versuch der zurückgestellten Warteschlange) |
+| Per SMTP angenommene Nachrichten, die bei einem harten Failover verloren gingen | 0 von 10 geprüften Nachrichten (eine Beobachtung, keine Garantie für RPO null) |
+| grommunio Web, bis eine neue Anmeldung gelingt | nicht zuverlässig gemessen |
+
 ## Sicherung und Wiederherstellung
 
 :::danger[DRBD ist eine Replikation, keine Datensicherung]
@@ -295,39 +755,48 @@ DRBD repliziert jede Änderung originalgetreu – einschließlich versehentliche
 Datenbeschädigungen. Sie **benötigen zusätzlich zum Cluster eine unabhängige Datensicherungsstrategie**.
 :::
 
-**Zu sichernde Konfiguration:** `/etc/corosync/*`; das Pacemaker CIB
+**Zu sichernde Konfiguration:** `/etc/corosync/*`; die Pacemaker-CIB
 (`crm configure show > cib.txt`, optional `cibadmin --query > cib.xml`);
-`/etc/drbd.d/*`; `/etc/fstab` und das `/grodata`-Mount-Layout; `/etc/gromox/*`;
+`/etc/drbd.d/*`; `/etc/fstab` und das Mount-Layout von `/grodata`; `/etc/gromox/*`;
 `/etc/grommunio-common/*` (einschließlich TLS-Material); `/etc/grommunio-admin-api/*`;
-`/etc/nginx/*`; die PHP/php-fpm-Konfiguration; `/etc/postfix/*`; sowie Host-/Netzwerk-
-Dateien (`/etc/hosts`, `/etc/hostname`, NetworkManager-Verbindungen, `sshd_config`).
+`/etc/nginx/*`; die PHP/php-fpm-Konfiguration; `/etc/postfix/*`; sowie Host- und Netzwerkdateien
+(`/etc/hosts`, `/etc/hostname`, NetworkManager-Verbindungen, `sshd_config`).
 
-**Zu sichernde Daten:** konsistente MariaDB-Dumps und/oder physische Backups von
-`/grodata/mysql`; ein Backup auf Dateiebene von `/grodata/gromox`; die verbleibenden
-`/grodata/*` Unterverzeichnisse (web, redis, dav, admin-api, antispam); TLS-
-Zertifikate und private Schlüssel (mit separater Zugriffskontrolle); sowie die Geheimnisse
-aus Ihrem Passwort-/Geheimnis-Manager.
+**Zu sichernde Daten:** konsistente MariaDB-Dumps und/oder physische Sicherungen von
+`/grodata/mysql`; eine Sicherung auf Dateiebene von `/grodata/gromox`; die übrigen
+`/grodata/*`-Unterverzeichnisse (web, redis, dav, admin-api, antispam);
+TLS-Zertifikate und private Schlüssel (mit separater Zugriffskontrolle); sowie die Geheimnisse
+aus Ihrem Passwort- bzw. Secret-Manager.
 
-**Wiederherstellungsprinzip:** Einen Knoten mit identischer Betriebssystem- und Paketbasis bereitstellen,
-die Konfiguration des DRBD und die zugehörige Festplatte wiederherstellen (bzw. neu initialisieren), die
-Konfiguration aus dem Backup wiederherstellen, die Daten unter `/grodata` wiederherstellen und die
-Bind-Mounts, starten Sie MariaDB konsistent und überprüfen Sie die grommunio/Postfix-Zuordnungen,
-aktivieren Sie anschließend die Cluster-Ressourcen in einer kontrollierten Reihenfolge und führen Sie Abnahmetests
+Die Verfahren zum Erstellen eines Sicherungssatzes mit Prüfsummen, zum Proben einer
+vollständigen Wiederherstellung und zum Wiederherstellen eines einzelnen Postfachs
+stehen im [Leitfaden Sicherung und Wiederherstellung](/guides/backup-restore/); der
+Cluster ergänzt die oben aufgeführten Konfigurationselemente.
+
+**Wiederherstellungsprinzip:** Stellen Sie einen Knoten mit identischer Betriebssystem- und Paketbasis bereit,
+stellen Sie die DRBD-Konfiguration und die zugrunde liegende Festplatte wieder her (bzw. initialisieren Sie sie neu), spielen Sie die
+Konfiguration aus der Sicherung ein, stellen Sie die Daten unter `/grodata` wieder her und prüfen Sie die
+Bind-Mounts, starten Sie MariaDB konsistent und prüfen Sie die grommunio/Postfix-Maps,
+und fahren Sie anschließend die Cluster-Ressourcen in kontrollierter Reihenfolge hoch und führen Sie Abnahmetests
 durch.
 
-## Sicherheit und Absicherung
+## Sicherheit und Härtung
 
-- Konfigurieren Sie **STONITH/Fencing** (siehe den oben genannten Hinweis) vor dem Einsatz in der Produktion.
-- Verwalten Sie **TLS-Privatschlüssel** (`/etc/grommunio-common/ssl/server.key`) und das
+- Konfigurieren Sie **STONITH/Fencing** (siehe den Hinweis oben) vor dem Einsatz in der Produktion.
+- Halten Sie **private TLS-Schlüssel** (`/etc/grommunio-common/ssl/server.key`) und das
   Zertifikatsbündel mit restriktiven Dateiberechtigungen.
-- Bewahren Sie **Geheimnisse** (Datenbank-Anmeldedaten usw.) in einem Secret Manager auf – niemals in
+- Bewahren Sie **Geheimnisse** (Datenbank-Anmeldedaten usw.) in einem Secret-Manager auf – niemals in
   der Dokumentation oder einem Repository.
-- Sichern Sie SSH und beschränken Sie den Cluster-/Replikationsverkehr auf ein vertrauenswürdiges Netzwerk.
+- Härten Sie SSH und beschränken Sie den Cluster- und Replikationsverkehr auf ein vertrauenswürdiges Netz.
+- Beschränken Sie den exmdb-Port (5000, festgelegt durch `exmdb_listen`) und den
+  DRBD-Replikationsport auf das Clusternetz. Mit `exmdb_listen=[::]:5000` (siehe
+  [Logischer Homeserver](#logischer-homeserver)) lauscht exmdb nicht mehr nur auf
+  Loopback.
 
 ## Beispielkonfiguration
 
-Eine generische `crm configure show`-Konfiguration für die oben beschriebene Architektur. Passen Sie die Knotennamen,
-die VIP, die Netzwerkkarte und Ihre spezifischen DRBD-/Fencing-Einstellungen an; dies ist ein Beispiel als
+Eine verallgemeinerte Ausgabe von `crm configure show` für die oben beschriebene Architektur. Passen Sie Knotennamen,
+die VIP, die Netzwerkkarte und Ihre DRBD- und Fencing-Details an; dies ist ein Beispiel als
 Ausgangspunkt, keine fertige Lösung.
 
 ```bash
@@ -376,8 +845,8 @@ primitive mariadb systemd:mariadb \
     op monitor interval=30s timeout=30s \
     op start interval=0s timeout=60s \
     op stop interval=0s timeout=60s
-# … redis-grommunio, php-fpm, gromox-http, gromox-midb, gromox-zcore, gromox-event,
-#    gromox-timer, gromox-imap, gromox-pop3, gromox-delivery-queue, gromox-delivery,
+# … redis-grommunio, php-fpm, gromox-istore, gromox-http, gromox-midb, gromox-zcore,
+#    gromox-event, gromox-imap, gromox-pop3, gromox-delivery-queue, gromox-delivery,
 #    grommunio-antispam, grommunio-admin-api, nginx (identical pattern)
 
 group grodata_binds \
@@ -386,8 +855,8 @@ group grodata_binds \
     grodata_mount_bind_grommunio_dav grodata_mount_bind_grommunio_admin_api
 
 group grommunio_svc \
-    mariadb redis-grommunio php-fpm gromox-http gromox-midb gromox-zcore \
-    gromox-event gromox-timer gromox-imap gromox-pop3 gromox-delivery-queue \
+    mariadb redis-grommunio php-fpm gromox-istore gromox-http gromox-midb \
+    gromox-zcore gromox-event gromox-imap gromox-pop3 gromox-delivery-queue \
     gromox-delivery grommunio-antispam grommunio-admin-api nginx
 
 clone ms_grodata grodata \
@@ -410,8 +879,10 @@ colocation grommunio_svc_on_binds  inf: grommunio_svc grodata_binds
 colocation grommunio_svc_on_ip     inf: grommunio_svc groCluster
 
 # Keep data and services off the witness node
+location no_drbd_on_witness       ms_grodata    -inf: node3
 location no_grodata_on_witness    groCluster    -inf: node3
 location no_mount_on_witness      grodata_mount -inf: node3
+location no_binds_on_witness      grodata_binds -inf: node3
 location no_grommunio_on_witness  grommunio_svc -inf: node3
 
 property cib-bootstrap-options: \
@@ -424,6 +895,6 @@ rsc_defaults build-resource-defaults: \
 ```
 
 :::caution
-`stonith-enabled=false` wird nur angezeigt, um das Beispiel kurz zu halten. **Aktivieren Sie
-die Fencing-Funktion vor dem Einsatz in der Produktion.**
+`stonith-enabled=false` wird nur gezeigt, um das Beispiel kurz zu halten. **Aktivieren Sie
+das Fencing vor dem Einsatz in der Produktion.**
 :::

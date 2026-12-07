@@ -25,7 +25,8 @@ A grommunio appliance is a set of cooperating services. After setup, all of them
 | `gromox-delivery-queue`, `gromox-delivery` | Local delivery: receive from Postfix, convert to MAPI objects, store in the mailbox | 24 (LMTP/SMTP), local only |
 | `gromox-http` | MAPI/HTTP, RPC over HTTP, EWS, AutoDiscover backend behind nginx | local only |
 | `gromox-imap`, `gromox-pop3` | IMAP and POP3 access | 143/993, 110/995 |
-| `gromox-midb`, `gromox-zcore`, `gromox-event`, `gromox-timer` | Message index, PHP-MAPI core, event bus, scheduled tasks | local only |
+| `gromox-istore` | Information Store (mailbox engine, exmdb), separate from `gromox-http` by default | local only |
+| `gromox-midb`, `gromox-zcore`, `gromox-event` | Message index, PHP-MAPI core, event bus | local only |
 | `grommunio-admin-api` | Admin REST API behind nginx (Admin UI, `grommunio-admin` CLI) | via nginx |
 | `mariadb`, `redis@grommunio`, `php-fpm`, `saslauthd` | Database, cache, PHP runtime for Web/Sync/DAV, SMTP authentication | local only |
 
