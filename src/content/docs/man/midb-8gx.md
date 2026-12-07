@@ -17,6 +17,8 @@ midb — Message Index database daemon
 
 midb is used by [imap(8gx)](/man/imap-8gx/) and [pop3(8gx)](/man/pop3-8gx/) to generate and keep track of folder and message summaries. In particular, it enumerates messages to give them their IMAP UID and have at all times a suitable UIDNEXT value for folders ready. midb also caches the Message-Id, modification date, message flags, subject and sender to facilitate IMAP listings.
 
+This information is kept in exmdb/midb.sqlite3 in the mailbox directory. When a mailbox with a store has no such file, midb creates it on first access.
+
 ## Options
 
 <dfn class="gx-param">-c</dfn> <em>config</em>  

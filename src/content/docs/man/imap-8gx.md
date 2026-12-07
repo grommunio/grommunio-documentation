@@ -11,6 +11,8 @@ imap — Gromox IMAP server
 
 ## Authentication
 
+The optional Simple Authentication and Security Layer (SASL) XOAUTH2 mechanism accepts access tokens issued by the OpenID Connect (OIDC) provider configured in gromox.cfg. Enable it with imap_auth_oidc. XOAUTH2 is advertised and accepted only after STARTTLS or on an implicit TLS connection. The user field must be the canonical mailbox address authenticated by the token or an alias of that mailbox known to mysql_adaptor. The comparison ignores case. The exclamation mark impersonation syntax is not supported for XOAUTH2. Account status and the IMAP privilege are checked in the local user database. Password authentication remains available when XOAUTH2 is enabled.
+
 The IMAP server supports impersonation. The username given to the IMAP login normally specifies both the mailbox and the user performing the access. To use a different identity for authentication, prefix the mailbox name by the user identity and separate it with an exclamation mark, e.g. "myaccount@domain.example!sharedmbox@domain.example". Accessing a store in such manner is only possible when the authenticating user has store ownership over the mailbox.
 
 (The exclamation mark was once used for path routing in Usenet, which might explain how the exclamation mark never became a character that is widely used for email addresses, despite being a valid character for an RFC 5322 addr-spec. That drove the choice to use the character for denoting impersonation; it could be regarded as a form of routing. ("Through myaccount@, access sharedmbox@"))
@@ -38,6 +40,10 @@ The following directives are recognized when reading from /etc/gromox/gromox.cfg
 
 <dfn class="gx-param">daemons_fd_limit</dfn>  
 In gromox-imap, this is treated as an alias for imap_fd_limit.
+
+<dfn class="gx-param">imap_auth_oidc</dfn>  
+Enable SASL XOAUTH2 and initial responses (SASL-IR) over TLS. Requires oidc_issuer and oidc_audiences, see [oidc_adaptor(4gx)](/man/oidc_adaptor-4gx/). The verifier module is always loaded and stays idle while no oidc\_\* directive is set. Startup fails if the verifier cannot be configured. Changes require a process restart. JSON Web Token (JWT) validation uses the configured issuer, audiences and protected username claim as described in [oidc_adaptor(4gx)](/man/oidc_adaptor-4gx/).\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">false</span>
 
 <dfn class="gx-param">imap_fd_limit</dfn>  
 Request that the file descriptor table be at least this large. The magic value 0 indicates that the system default hard limit (rlim_max, cf. setrlimit(2)) should be used.\
@@ -110,7 +116,7 @@ A colon-separated list of TLS certificate files. The complete certificate chain 
 <span class="gx-deflabel">Default:</span> <span class="gx-default">(unset)</span>
 
 <dfn class="gx-param">imap_cmd_debug</dfn>  
-Log every incoming IMAP command and the return code of the operation in a minimal fashion to stderr. Level 1 emits commands that have failed execution, level 2 emits all commands. (The response text is <strong>not</strong> sent to the log, because of size. Deep analysis can be done with socat/telnet/tcpdump; shallow analysis for end-users is possible with the protocol-compliant error-reporting MUA "Alpine" <https://alpineapp.email/>.)\
+Log every incoming IMAP command and the return code of the operation in a minimal fashion to stderr. Level 1 emits commands that have failed execution, level 2 emits all commands. (The response text is <strong>not</strong> sent to the log, because of size. Deep analysis can be done with socat/telnet/tcpdump; shallow analysis for end-users is possible with the protocol-compliant error-reporting MUA [Alpine](https://alpineapp.email/).\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
 
 <dfn class="gx-param">imap_conn_timeout</dfn>  

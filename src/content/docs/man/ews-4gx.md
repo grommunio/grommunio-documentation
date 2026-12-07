@@ -21,6 +21,10 @@ The following directives are recognized when they appear in /etc/gromox/gromox.c
 
 The following directives are recognized when they appear in /etc/gromox/ews.cfg.
 
+<dfn class="gx-param">ews_lenient_change_keys</dfn>  
+Like Exchange, UpdateItem refuses to write without the current change key of the item unless ConflictResolution is AlwaysOverwrite. Setting this to "yes" accepts such writes, for clients that do not keep their change keys up to date.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">no</span>
+
 <dfn class="gx-param">ews_log_filter</dfn>  
 <span class="gx-deflabel">Default:</span> <span class="gx-default">!</span>
 

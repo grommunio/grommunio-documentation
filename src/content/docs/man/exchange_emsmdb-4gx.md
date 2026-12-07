@@ -89,9 +89,6 @@ The maximum number of recipients that an e-mail is allowed to have.\
 Log every incoming OXCROP call and the return code of the operation in a minimal fashion. Level 1 emits ROPs with a failure return code, level 2 emits all ROPs. Note the daemon log level needs to be "debug" (6), too.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
 
-<dfn class="gx-param">submit_command</dfn>  
-<span class="gx-deflabel">Default:</span> <span class="gx-default">/usr/bin/php /usr/share/gromox/submit.php</span>
-
 <dfn class="gx-param">x500_org_name</dfn>  
 See [gromox.cfg(5)](/man/gromox-cfg-5/):x500_org_name.
 

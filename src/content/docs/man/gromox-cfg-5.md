@@ -22,8 +22,8 @@ If an autoreply message (other than a bounce report, e.g. out-of-office) is to b
 <span class="gx-deflabel">Default:</span> <span class="gx-default">1day</span>
 
 <dfn class="gx-param">autoreply_subject_prefix</dfn>  
-Out-of-office replies use the subject that was set alongside the OOF message. Clients which configure OOF over EWS cannot set one, because SetUserOofSettings has no field for it. When no subject is stored, this prefix plus the subject of the incoming message is used instead. Set to the empty string to send such replies without a subject.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">Out of Office:</span>
+Out-of-office replies use the subject that was set alongside the OOF message. Clients which configure OOF over EWS cannot set one, because SetUserOofSettings has no field for it. Like in Exchange, saving the OOF settings over EWS also removes a subject stored by grommunio-web. When no subject is stored, this prefix plus the subject of the incoming message is used instead. When the directive is not set, the prefix follows the mailbox language like Exchange does ("Automatische Antwort: " for German, "Automatic reply: " otherwise). Set to the empty string to send such replies without a subject. A space is put between a non-empty prefix and the incoming subject.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">(unset)</span>
 
 <dfn class="gx-param">backfill_transport_headers</dfn>  
 Try to fill the PR_TRANSPORT_MESSAGE_HEADERS property when messages are submitted. Turning this option on requires extra storage (usually between 0.5KB and 1KB per sent message). Transport headers for sent messages can be generated on the fly from the regular MAPI message data structures e.g. via [gromox-export(8)](/man/gromox-export-8/) for analysis, so unless there is a need to retain the results from older generator versions, you should leave this off.\
@@ -46,6 +46,9 @@ In a split domain setup, a domain is defined in this system, but only some of it
 <dfn class="gx-param">exmdb_client_rpc_timeout</dfn>  
 If the execution of an RPC takes longer than the specified time, the client will sever the connection and return an error to the calling program. The timeout covers the complete response transfer, not just the pause between two bursts of bytes. The special value 0 disables RPC timeout checking, which means clients may wait indefinitely on a exmdb server that is erroneously stuck or legitimately busy (e.g. a long-running gromox-mbop(8gx) "vacuum" call).\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
+
+<strong>oidc\_\*</strong>  
+See [oidc_adaptor(4gx)](/man/oidc_adaptor-4gx/).
 
 <dfn class="gx-param">outgoing_smtp_url</dfn>  
 A string which selects how outgoing messages are handed to a mail transfer agent. The syntax follows the Common Internet Scheme for URIs (RFC 1738 section 3.1), so something like "sendmail://localhost" or "smtp://\[::1\]:25/" can be used.\

@@ -54,8 +54,12 @@ The following directives are recognized when reading from /etc/gromox/gromox.cfg
 <dfn class="gx-param">daemons_fd_limit</dfn>  
 In gromox-http, this is treated as an alias for http_fd_limit.
 
+<dfn class="gx-param">http_auth_outlook</dfn>  
+Authentication policy for MAPI/HTTP, Autodiscover, Exchange Web Services (EWS) and Offline Address Book (OAB) paths. <em>legacy</em> retains the existing Basic/Negotiate configuration. <em>mixed</em> adds OpenID Connect (OIDC) Bearer authentication. <em>oidc</em> requires it and rejects password authentication on these paths. Other paths retain their existing policy. Enabling OIDC requires oidc_issuer and oidc_audiences, see <strong>oidc_adaptor</strong>(4gx). The default automatic authority also requires a loadable oidc_bridge.json. Alternatively configure an explicit external oauth2_authorization_uri. Changes require a process restart. See <strong>gromox-oidc</strong>(7gx) for client requirements. This server switch does not configure Outlook's Windows trust policy.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">legacy</span>
+
 <dfn class="gx-param">http_basic_auth_cred_caching</dfn>  
-Perform credential caching for HTTP Basic.\
+Perform credential caching for HTTP Basic. The same interval applies to a repeated OAuth Bearer token, of which only a digest is kept.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">1minute</span>
 
 <dfn class="gx-param">http_fd_limit</dfn>  
@@ -71,12 +75,28 @@ A space-separated list of bind address specifiers to expose implicit-TLS (HTTPS)
 <span class="gx-deflabel">Default:</span> <span class="gx-default"><em>\[::\]:443</em></span>
 
 <dfn class="gx-param">http_remote_host_hdr</dfn>  
-The name of the HTTP request header which contains the actual client IPv6/IPv4 address. When a (reverse) proxy is placed in front of gromox-http, the address gxhttp normally sees is the proxy address (e.g. ::1). If the proxy sets a custom header to convey the actual client address, Gromox can pick this up for its own reporting, which in turn is useful for e.g. fail2ban setups.\
+The name of the HTTP request header which contains the actual client IPv6/IPv4 address. When a (reverse) proxy is placed in front of gromox-http, the address gxhttp normally sees is the proxy address (e.g. ::1). If the proxy sets a custom header (e.g. "X-Real-IP", "X-Forwarded-For", whatever the admin chooses) to convey the actual client address, Gromox can pick this up for its own reporting, which in turn is useful for e.g. fail2ban setups. gromox-http uses the header only from the peers in <strong>http_remote_host_trusted</strong>.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">(empty)</span>
+
+<dfn class="gx-param">http_remote_host_trusted</dfn>  
+A space-separated list of IPv6/IPv4 addresses. gromox-http uses <strong>http_remote_host_hdr</strong> only when the peer of the connection has one of these addresses. For a different peer, gromox-http ignores the header and reports the peer address. Address ranges are not supported. When the proxy is on a different host, add the address of the proxy.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">::1 127.0.0.1</span>
 
 <dfn class="gx-param">istore_standalone</dfn>  
 A bitmask controlling how the Information Store code should run as separate processes in separate address spaces. See [istore(8gx)](/man/istore-8gx/) for details.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
+<span class="gx-deflabel">Default:</span> <span class="gx-default">3</span>
+
+<dfn class="gx-param">oauth2_authorization_uri</dfn>  
+OAuth authorization endpoint advertised in Bearer challenges when http_auth_outlook is mixed or oidc. The value auto derives the endpoint from the built-in bridge's authority and allowlisted HTTP Host. A request whose Host is not allowlisted receives no Bearer challenge. In mixed mode its Basic or Negotiate credentials are still accepted, and in oidc mode it receives a plain 401 response. An explicit HTTPS endpoint can select an external bridge. Automatic mode requires a loadable oidc_bridge.json, and gromox-http refuses to start when that file is missing or malformed. Keycloak does not need to be reachable at startup, see <strong>gromox-oidc</strong>(7gx).\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">auto</span>
+
+<dfn class="gx-param">oauth2_client_id</dfn>  
+Resource application identifier in the MS-XOAUTH Bearer challenge, distinct from the Outlook native OAuth client ID and the accepted JSON Web Token (JWT) audiences.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">00000002-0000-0ff1-ce00-000000000000</span>
+
+<dfn class="gx-param">oauth2_trusted_issuers</dfn>  
+Optional trusted_issuers value in the Bearer challenge. This is a client hint. Server-side issuer validation is controlled by oidc_issuer.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default">(empty)</span>
 
 ## Configuration directives (http.cfg)
 
@@ -139,11 +159,11 @@ If a HTTP connection is inactive for the given period, the connection is termina
 <span class="gx-deflabel">Default:</span> <span class="gx-default">3 minutes</span>
 
 <dfn class="gx-param">http_debug</dfn>  
-If set to <strong>1</strong>, prints all incoming and outgoing HTTP traffic to stderr (not http_log_file!).\
+If set to <strong>1</strong>, prints all incoming and outgoing HTTP traffic to stderr (not http_log_file!). Authorization header values of any scheme, Windows broker credential headers and the values of OAuth token, code and code_verifier parameters in request and response bodies are replaced by \[redacted\] in the dump. Framing stays visible, and a value split across two reads is only partly hidden.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
 
 <dfn class="gx-param">http_enforce_auth</dfn>  
-Enforce authentication at all times. This is a debugging knob.\
+Enforce authentication at all times. This is a debugging knob. The enabled OIDC bridge's exact OAuth and client provisioning endpoints remain public. They perform their own request, client and Host validation.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">no</span>
 
 <dfn class="gx-param">http_krb_service_principal</dfn>  
@@ -176,7 +196,7 @@ If the HTTP request to a CGI endpoint has a HTTP body larger than the limit give
 <span class="gx-deflabel">Default:</span> <span class="gx-default">512K</span>
 
 <dfn class="gx-param">http_rqbody_max_size</dfn>  
-If the Content-Length of a HTTP request to a CGI endpoint is larger than this value, the request is rejected.\
+If the request body of a HTTP request to a plugin such as EWS, MAPI/HTTP or any CGI endpoint is larger than this value, the request is rejected with status 413. A reverse proxy in front of gromox-http, such as nginx with its client_max_body_size directive, has a limit of its own. The smaller of the two is in effect.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">50M</span>
 
 <dfn class="gx-param">http_support_tls</dfn>  

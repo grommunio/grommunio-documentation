@@ -30,7 +30,7 @@ Show the list of files believed to be orphaned/unrecognized. This option is mean
 
 Apparent size: This is the exact size of the object, or simply the sum of sizes of objects.
 
-On FS: This is the space that is used on the filesystem, and is subject to fs block sizes. Details about this behavior may be found on <https://en.wikipedia.org/wiki/Block_(data_storage)>. As a result, the on-disk size may be larger than the apparent size. It is occassionally possible that files can become sparse (e.g. as a result of rsync -S) and their block-based use even be lower the apparent filesize.
+On FS: This is the space that is used on the filesystem, and is subject to fs block sizes. Details about this behavior may be found on [Wikipedia](https://en.wikipedia.org/wiki/Block_(data_storage)). As a result, the on-disk size may be larger than the apparent size. It is occassionally possible that files can become sparse (e.g. as a result of rsync -S) and their block-based use even be lower the apparent filesize.
 
 RFC5322/Mbox: For the sake of IMAP, RFC5322 copies of messages and some metadata is retained. A heuristic tries to partition this into received and sent based on the program that created it, but this determination is not exact because it does not analyze which MAPI folder it belongs to.
 

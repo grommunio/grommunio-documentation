@@ -67,7 +67,7 @@ For reasons of LAN security, those ports are often firewalled off. To neverthele
 
 The layering now looks something like:
 
-``` text
+```text
 IPv4/v6
   ┗━ TCP
       ┗━ HTTP
@@ -85,7 +85,7 @@ Normative references: \[MS-OXCMAPIHTTP\].
 
 Outlook 2013 already introduced the next protocol, which does away with the redundant MSRPC layer altogether, and moves EMSMDB (which is rather thin) into HTTP headers.
 
-``` text
+```text
 IPv4/v6
   ┗━ TCP
       ┗━ HTTP POST /mapi/emsmdb, X-Request-Type=ecDoRpcExt2

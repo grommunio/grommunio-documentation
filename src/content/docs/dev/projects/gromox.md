@@ -9,7 +9,7 @@ sidebar:
 
 ## Gromox
 
-Gromox is the central groupware server component of grommunio. It is capable of serving as a drop-in replacement for Microsoft Exchange. Connectivity options include RPC/HTTP (Outlook Anywhere), MAPI/HTTP, EWS, IMAP, POP3, an SMTP-speaking LDA, and a PHP module with a MAPI function subset. Components can scale-out over multiple hosts. Data imports can be made from PST/OST/MSG/CDFV2/TNEF, EML/mbox/iCal/vCard, Kopano, Zarafa.
+Gromox is the central groupware server component of grommunio. It is capable of serving as a drop-in replacement for Microsoft Exchange. Connectivity options include RPC/HTTP (Outlook Anywhere), MAPI/HTTP, EWS, IMAP, POP3, an SMTP-speaking LDA, and a PHP module with a MAPI function subset. Components can scale-out over multiple hosts. Data imports can be made from PST/OST/MSG/CDFV2/TNEF, EML/mbox/iCal/vCard, Zarafa/Kopano, E4A/Kopanion.
 
    
 
@@ -35,7 +35,7 @@ Support is available through grommunio GmbH and its partners. See <https://gromm
 
 The source code repository and technical issue tracker can be found at <https://github.com/grommunio/gromox>.
 
-For direct contact and supplying information about a security-related responsible disclosure, contact [security@grommunio.com](mailto:security@grommunio.com).
+For direct contact and supplying information about a security-related responsible disclosure, contact [security@grommunio.com]().
 
 ## Standards and protocols
 

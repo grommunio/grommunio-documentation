@@ -16,7 +16,6 @@ Known incompatibilities involving third-party software, plus gaps in Gromox itse
 ## Gaps in Gromox
 
 - The MessageCopyForSentAs and MessageCopyForSendOnBehalf mailbox settings (see gromox-mbop(8)) are evaluated by emsmdb and zcore only. Messages submitted over <strong>EWS</strong> never produce a copy in the represented mailbox, because `EWSContext::send` performs no delegation checks.
-- Likewise for <strong>deferred sends</strong>. When a client requests delayed delivery, RopSubmitMessage and zs_submitmessage hand the message to the timer daemon and return before the code that would deposit the copy. The deferred path completes through `submit_command` and it has not been established whether a copy results.
 
 ## Noteworthy issues for developers
 

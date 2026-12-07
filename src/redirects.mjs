@@ -217,6 +217,8 @@ export default {
   '/man/search.html': '/man/',
   '/man/timer.8gx.html': '/man/gromox-7/',
   '/man/timer_agent.4gx.html': '/man/gromox-7/',
+  '/man/timer-8gx/': '/man/gromox-7/',
+  '/man/timer_agent-4gx/': '/man/gromox-7/',
   '/man/user_filter.4gx.html': '/man/user_filter-4gx/',
   '/man/zcore.8gx.html': '/man/zcore-8gx/',
   '/migration/generic.html': '/migration/generic/',

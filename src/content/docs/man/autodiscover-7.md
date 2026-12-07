@@ -95,7 +95,7 @@ by setting one or more of
 
 - ExcludeHttpRedirect=DWORD:1
 
-as desired. For the Group Policy editor, ADMX template and ADML language packs are available from <https://www.microsoft.com/en-us/download/details.aspx?id=49030>.
+as desired. For the Group Policy editor, ADMX template and ADML language packs are available from [Microsoft's web page](https://www.microsoft.com/en-us/download/details.aspx?id=49030).
 
 When a DNS zone is M365-enabled, Outlook opens a mini browser window for authenticating with M365. To prevent this, you can set ExcludeExplicitO365Endpoint=1 as described.
 

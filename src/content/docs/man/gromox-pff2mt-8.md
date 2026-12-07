@@ -15,13 +15,7 @@ gromox-pff2mt — Utility for analysis/import of PFF/PST/OST files
 
 ## Description
 
-gromox-pff2mt reads a file that conforms to the Personal Folder File (PFF) and the Offline Folder File (OFF) format and re-exports the data in a Gromox-specific mailbox transfer format to stdout for consumption by pipe by the [gromox-import(8)](/man/gromox-import-8/) program. Optionally, pff2mt can print a tree summary of the PFF. The PFF format is used in several file types:
-
-- PAB (Personal Address Book)
-
-- PST (Personal Storage Table)
-
-- OST (Offline Storage Table)
+gromox-pst2mt reads a file conforming to the MS-PST specification and re-exports the data into a streamable (pipeable) command stream for immediate consumption by the [gromox-import(8)](/man/gromox-import-8/) program. The files recognized include Personal Folder Files and Offline Folder Files, as Outlook calls them. The acronyms and file extension(s) .pst and .ost have never been officially explained. Internally, such files are marked with the magic string "!BDN", which, when read with little endian convention, is "NDB!". This is a direct reference to the lowest layer defined by the spec, which is literally called the NDB (Node Database).
 
 By default, pff2mt transfers the mail hierarchy and contents such that the PFF root folder is mapped to a new unanchored folder "Import of \<xyz.pst\> on \<date\>". Refer to [gromox-import(8)](/man/gromox-import-8/) for details on how/where unanchored objects are ultimately placed with the target mailbox.
 

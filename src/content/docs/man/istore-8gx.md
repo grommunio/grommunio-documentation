@@ -60,7 +60,7 @@ Maximum verbosity of logging. 1=crit, 2=error, 3=warn, 4=notice, 5=info, 6=debug
 A bitmask controlling how the Information Store code should split itself up to run as separate processes in separate address spaces.\
 Flag 0x1: Separation of the Information Store from the HTTP server. If set, the Information Store is to be launched from /usr/libexec/gromox/istore (e.g. the gromox-istore.service systemd unit) and not from /usr/libexec/gromox/http (gromox-http.service).\
 Flag 0x2: Separation of individual stores. If set, the Information Store director, i.e. the code that has the port 5000 listening socket open, will spawn worker processes instead of threads.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
+<span class="gx-deflabel">Default:</span> <span class="gx-default">3</span>
 
 <dfn class="gx-param">running_identity</dfn>  
 An unprivileged user account to switch the process to after startup. To inhibit the switch, assign the empty value.\

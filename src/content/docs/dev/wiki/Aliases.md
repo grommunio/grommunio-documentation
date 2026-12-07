@@ -9,11 +9,11 @@ sidebar:
 
 ### Syntax proposals
 
-> aliasname = "@hurrdurr.de"; mainname = "info@hurrdurr.de";
+> aliasname = "@hurrdurr.de"; mainname = "<info@hurrdurr.de>";
 >
-> aliasname = "@hurrdurr.de"; mainname = "info@domain.de";
+> aliasname = "@hurrdurr.de"; mainname = "<info@domain.de>";
 >
-> aliasname = "\*@hurrdurr.de"; mainname = "\*@domain.de";
+> aliasname = "<em>@hurrdurr.de"; mainname = "</em>@domain.de";
 >
 > aliasname = "%@hurrdurr.de"; mainname = "%@domain.de";
 

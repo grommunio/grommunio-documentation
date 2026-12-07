@@ -33,6 +33,10 @@ The following directives are recognized when they appear in /etc/gromox/gromox.c
 Log ICS/synchronization requests (and their results) to this file. The value <em>-</em> selects standard error instead of a file. An empty value disables the dump.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">(empty)</span>
 
+<dfn class="gx-param">exmdb_listen</dfn>  
+A space-separated list of bind address specifiers to expose the exmdb service on.\
+<span class="gx-deflabel">Default:</span> <span class="gx-default"><em>\[::1\]:5000</em></span>
+
 <dfn class="gx-param">exmdb_optimize_stm</dfn>  
 A debug knob to turn on/off a specific subset of the SQLite prepared statements with extended lifetimes used in the vincinity of property retrieval in conjunction with Content Table querying (e.g. exmdb_server::query_table, or MAPI ropQueryRows), Content Table matching (exmdb_server::match_table, or MAPI ropFindRow), non-instanced full message retrieval (exmdb_server::read_message, often used by our exporters).\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">on</span>
@@ -79,8 +83,7 @@ A space-separated list of individual host addresses that are allowed to converse
 <span class="gx-deflabel">Default:</span> <span class="gx-default">::1</span>
 
 <dfn class="gx-param">exmdb_listen_port</dfn>  
-The TCP port number for exposing the timer service on.\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">5000</span>
+Deprecated in favor of gromox.cfg:exmdb_listen.
 
 <dfn class="gx-param">exmdb_pf_read_per_user</dfn>  
 Keep public folder read states per user (1) or keep one state for all users (0).\
@@ -125,10 +128,10 @@ Log every incoming exmdb network RPC and the return code of the operation in a m
 <span class="gx-deflabel">Default:</span> <span class="gx-default">0</span>
 
 <dfn class="gx-param">listen_ip</dfn>  
-The IPv6 socket address for exposing the exmdb service on. The address must conform to [gromox(7)](/man/gromox-7/) § "Host addresses".\
-<span class="gx-deflabel">Default:</span> <span class="gx-default">::1</span>
+Deprecated in favor of gromox.cfg:exmdb_listen.
 
 <dfn class="gx-param">max_ext_rule_number</dfn>  
+Run at most this many extended rules of a folder on a delivered message, in the order of their sequence numbers. The TwoStep rule processor of [delivery(8gx)](/man/delivery-8gx/) reads this setting from exmdb_provider.cfg too.\
 <span class="gx-deflabel">Default:</span> <span class="gx-default">20</span>
 
 <dfn class="gx-param">max_router_connections</dfn>  
@@ -195,6 +198,32 @@ The transmissions on the socket are simple concatenations of protocol data units
     		...
     	}
     }
+
+A request with an unknown call ID is answered with response code 7 and the connection is closed. Servers which do that return a string for PR_EC_SERVER_VERSION in the autoreply_getprop call. Gromox 3.0 and later without that property return an error entry for it and terminate on an unknown call ID.
+
+### Store creation and removal
+
+The create_store call makes the mailbox directory and exmdb/exchange.sqlite3 for a user or domain, like [gromox-mkprivate(8)](/man/gromox-mkprivate-8/) and [gromox-mkpublic(8)](/man/gromox-mkpublic-8/) do. The directory has to be the maildir or homedir of exactly one user or domain in the SQL database. This server must be the home server of that entry, and the directory must not lie above or below the directory of another entry. The service needs write permission on the directory above the mailbox directory.
+
+The delete_store call removes the mailbox directory of a user or domain that is marked as deleted. The directory is renamed to <em>dir</em>@deleting and then removed with its content. Symbolic links are removed and not followed. What cannot be removed stays in <em>dir</em>@deleting, and another call tries again.
+
+Results other than ecSuccess:
+
+- ecDuplicateName: There is something at the place of the mailbox directory.
+
+- ecBusy: The store is in use or in maintenance mode.
+
+- STG_E_ACCESSDENIED: The service lacks filesystem permissions.
+
+- ecAccessDenied: The directory overlaps with that of another user or domain or is served by another host. create_store: the object has no mailbox. delete_store: the user or domain is not marked as deleted.
+
+- ecInvalidParam: The directory name is malformed or of the wrong store type for the connection. delete_store: it is not a directory or holds other mailboxes.
+
+- ecNotFound: No user or domain has that directory.
+
+- ecWarnWithErrors: The store was removed, but something is left in <em>dir</em>@deleting.
+
+- ecError: Anything else. The log of the service has the reason.
 
 ## Files
 

@@ -19,7 +19,7 @@ ln -s ~/gromox/data /usr/share/gromox
 
 `/etc/gromox/autodiscover.ini` needs to be re-populated:
 
-``` text
+```text
 [database]
 host=localhost
 username=root
@@ -36,7 +36,7 @@ mapihttp=0
 
 `/etc/gromox/http.cfg` needs additional lines:
 
-``` text
+```text
 listen_ssl_port=443
 http_support_ssl=on
 ```
